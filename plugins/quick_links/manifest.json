@@ -1,0 +1,24 @@
+{
+  "id": "quick_links",
+  "name": "極簡快捷書籤",
+  "version": "1.0.0",
+  "author": "Chibi Engine",
+  "description": "在桌寵旁放一條輕量網站按鈕列，一鍵直達常用網站（支援自訂名稱與網址）",
+  "category": "widget",
+  "icon": "link",
+  "entry": "index.js",
+  "settingsSchema": [
+    {
+      "key": "title",
+      "label": "膠囊名稱",
+      "type": "text",
+      "default": "常用傳送門"
+    },
+    {
+      "key": "linksText",
+      "label": "書籤清單（每行一筆：名稱 | 網址）",
+      "type": "textarea",
+      "default": "GitHub | https://github.com\nYouTube | https://www.youtube.com\nB站 | https://www.bilibili.com\nGoogle | https://www.google.com"
+    }
+  ]
+}

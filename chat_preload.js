@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('chatAPI', {
+  getInit: () => ipcRenderer.invoke('chat:get-init'),
+  saveConfig: (cfg) => ipcRenderer.invoke('chat:save-config', cfg),
+  reencryptKey: () => ipcRenderer.invoke('chat:reencrypt-key'),
+  testConnection: (cfg) => ipcRenderer.invoke('chat:test-connection', cfg),
+  listModels: (cfg) => ipcRenderer.invoke('chat:list-models', cfg),
+  readClipboard: () => ipcRenderer.invoke('chat:read-clipboard'),
+  captureScreen: () => ipcRenderer.invoke('chat:capture-screen'),
+  confirmAction: (id) => ipcRenderer.invoke('chat:confirm-action', String(id || '')),
+  cancelAction: (id) => ipcRenderer.send('chat:cancel-action', String(id || '')),
+  startSnip: () => ipcRenderer.send('snip:start'),
+  openControlCenter: (tab) => ipcRenderer.send('chat:open-control', tab || 'appearance'),
+  sendMessage: (payload) => ipcRenderer.send('chat:send', payload),
+  abortStream: () => ipcRenderer.send('chat:abort'),
+  clearHistory: () => ipcRenderer.send('chat:clear'),
+  close: () => ipcRenderer.send('chat:close'),
+  onStreamEvent: (cb) => ipcRenderer.on('chat:stream-event', (_e, ev) => cb(ev)),
+  onAttachSnip: (cb) => ipcRenderer.on('chat:attach-snip', (_e, payload) => cb(payload)),
+  onThemeSync: (cb) => ipcRenderer.on('chat:theme-sync', (_e, theme) => cb(theme)),
+  onConfigSync: (cb) => ipcRenderer.on('chat:config-sync', (_e, cfg) => cb(cfg)),
+  onContextSync: (cb) => ipcRenderer.on('chat:context-sync', (_e, ctx) => cb(ctx)),
+  onFocusInput: (cb) => ipcRenderer.on('chat:focus-input', () => cb()),
+  onSetTab: (cb) => ipcRenderer.on('chat:set-tab', (_e, tab) => cb(tab)),
+});

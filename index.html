@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file:;" />
+  <title></title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .layer-canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+    }
+
+    #pet-fx {
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       iOS Liquid-Glass Smart Assistant Overlay (#pet-ui)
+       Supports Light iOS Glass (default) & Dark iOS Glass themes cleanly
+       ===================================================================== */
+    #pet-ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+
+      /* Light iOS Liquid Glass tokens (default) */
+      --glass-bg: linear-gradient(158deg, rgba(252, 253, 255, 0.90) 0%, rgba(242, 246, 252, 0.83) 56%, rgba(248, 250, 255, 0.88) 100%);
+      --glass-border: rgba(255, 255, 255, 0.88);
+      --glass-shadow:
+        0 12px 32px rgba(15, 23, 42, 0.16),
+        0 2px 8px rgba(15, 23, 42, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(15, 23, 42, 0.06);
+      --ink-main: #14171F;
+      --ink-sub: rgba(46, 52, 68, 0.62);
+      --icon-sub: rgba(54, 62, 78, 0.56);
+      --icon-hover-bg: rgba(15, 23, 42, 0.075);
+      --track-bg: rgba(20, 24, 36, 0.14);
+      --track-fill: rgba(58, 64, 78, 0.76);
+      --mini-track-bg: rgba(20, 24, 36, 0.11);
+      --mini-track-fill: rgba(52, 58, 72, 0.68);
+      --lyric-bg: rgba(18, 24, 38, 0.048);
+      --lyric-border: rgba(18, 24, 38, 0.065);
+      --lyric-main: rgba(20, 24, 34, 0.90);
+      --lyric-next: rgba(68, 76, 94, 0.58);
+      --tip-bg: rgba(22, 26, 36, 0.92);
+      --tip-text: #F7F9FD;
+      --cover-border: rgba(15, 23, 42, 0.08);
+      --cover-shadow: 0 5px 14px rgba(15, 23, 42, 0.16);
+      --big-art-shadow: 0 16px 38px rgba(15, 23, 42, 0.26), 0 3px 10px rgba(15, 23, 42, 0.12);
+      --big-art-ring: rgba(255, 255, 255, 0.85);
+      --accent-rose: #FF3B6B;
+      --accent-blue: #0A84FF;
+      --accent-green: #18A957;
+      --beat-active-bg: rgba(10, 132, 255, 0.14);
+      --beat-active-color: #0071E3;
+      --pomo-celebrate-text: #7A4B00;
+      --pomo-celebrate-border: rgba(235, 168, 36, 0.62);
+      --ambient-opacity: 0.19;
+    }
+
+    #pet-ui[data-theme="ios-dark"] {
+      --glass-bg: linear-gradient(158deg, rgba(34, 38, 52, 0.88) 0%, rgba(20, 23, 33, 0.84) 100%);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.46),
+        0 2px 8px rgba(0, 0, 0, 0.26),
+        inset 0 1px 0 rgba(255, 255, 255, 0.17),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+      --ink-main: #F6F8FC;
+      --ink-sub: rgba(220, 228, 244, 0.66);
+      --icon-sub: rgba(214, 224, 242, 0.62);
+      --icon-hover-bg: rgba(255, 255, 255, 0.11);
+      --track-bg: rgba(255, 255, 255, 0.19);
+      --track-fill: rgba(244, 247, 255, 0.90);
+      --mini-track-bg: rgba(255, 255, 255, 0.16);
+      --mini-track-fill: rgba(244, 247, 255, 0.88);
+      --lyric-bg: rgba(255, 255, 255, 0.06);
+      --lyric-border: rgba(255, 255, 255, 0.08);
+      --lyric-main: rgba(244, 248, 255, 0.94);
+      --lyric-next: rgba(190, 202, 226, 0.58);
+      --tip-bg: rgba(246, 248, 252, 0.95);
+      --tip-text: #14171F;
+      --cover-border: rgba(255, 255, 255, 0.16);
+      --cover-shadow: 0 5px 14px rgba(0, 0, 0, 0.36);
+      --big-art-shadow: 0 18px 42px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.30);
+      --big-art-ring: rgba(255, 255, 255, 0.22);
+      --accent-rose: #FF5C82;
+      --accent-blue: #5AC8FA;
+      --accent-green: #4CE091;
+      --beat-active-bg: rgba(90, 200, 250, 0.20);
+      --beat-active-color: #82DBFF;
+      --pomo-celebrate-text: #FFF2C6;
+      --pomo-celebrate-border: rgba(247, 201, 92, 0.56);
+      --ambient-opacity: 0.22;
+    }
+
+    #pet-ui[data-theme="warm-editorial"] {
+      --glass-bg: linear-gradient(158deg, rgba(252, 250, 246, 0.93) 0%, rgba(245, 241, 234, 0.88) 100%);
+      --glass-border: rgba(229, 225, 216, 0.92);
+      --glass-shadow:
+        0 12px 30px rgba(31, 30, 28, 0.13),
+        0 2px 6px rgba(31, 30, 28, 0.06),
+        inset 0 1px 0 rgba(255, 253, 250, 0.96);
+      --ink-main: #1F1E1C;
+      --ink-sub: rgba(107, 102, 95, 0.86);
+      --icon-sub: rgba(107, 102, 95, 0.78);
+      --icon-hover-bg: rgba(31, 30, 28, 0.065);
+      --track-bg: rgba(31, 30, 28, 0.12);
+      --track-fill: #D96B4F;
+      --mini-track-bg: rgba(31, 30, 28, 0.10);
+      --mini-track-fill: #D96B4F;
+      --lyric-bg: rgba(31, 30, 28, 0.04);
+      --lyric-border: rgba(229, 225, 216, 0.85);
+      --lyric-main: #1F1E1C;
+      --lyric-next: rgba(107, 102, 95, 0.72);
+      --tip-bg: rgba(31, 30, 28, 0.92);
+      --tip-text: #FAF9F6;
+      --cover-border: rgba(31, 30, 28, 0.09);
+      --cover-shadow: 0 5px 14px rgba(31, 30, 28, 0.14);
+      --big-art-shadow: 0 16px 36px rgba(31, 30, 28, 0.22), 0 3px 10px rgba(31, 30, 28, 0.10);
+      --big-art-ring: rgba(250, 249, 246, 0.92);
+      --accent-rose: #D96B4F;
+      --accent-blue: #C85A3F;
+      --accent-green: #2F7D57;
+      --beat-active-bg: rgba(217, 107, 79, 0.14);
+      --beat-active-color: #B84F35;
+      --pomo-celebrate-text: #6E3B16;
+      --pomo-celebrate-border: rgba(217, 107, 79, 0.56);
+      --ambient-opacity: 0.14;
+    }
+
+    #pet-ui.pet-busy-hide .pet-widget {
+      pointer-events: none !important;
+      opacity: 0 !important;
+      visibility: hidden !important;
+      transition: opacity 0.12s ease, visibility 0.12s ease !important;
+    }
+
+    .pet-widget {
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      will-change: transform, opacity;
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s ease;
+    }
+
+    .pet-widget.is-visible {
+      pointer-events: auto;
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .glass-surface {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(185%);
+      -webkit-backdrop-filter: blur(24px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      color: var(--ink-main);
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ----- 1. Mini Pomodoro Focus Pill & Finish Celebration Chip ----- */
+    #w-pomodoro {
+      border-radius: 999px;
+      padding: 6px 12px 8px 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: fixed;
+      overflow: hidden;
+      cursor: pointer;
+      min-height: 33px;
+    }
+
+    #w-pomodoro.is-celebrate {
+      border-color: var(--pomo-celebrate-border);
+      padding: 7px 14px;
+    }
+
+    .pomo-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px rgba(255, 59, 107, 0.55);
+      flex-shrink: 0;
+      animation: pomoPulse 1.8s ease-in-out infinite;
+    }
+
+    #w-pomodoro.is-paused .pomo-dot {
+      background: #F5A623;
+      box-shadow: 0 0 6px rgba(245, 166, 35, 0.45);
+      animation: none;
+    }
+
+    #w-pomodoro.is-break .pomo-dot {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(24, 169, 87, 0.50);
+    }
+
+    #w-pomodoro.is-break .pomo-progress-fill {
+      background: var(--accent-green);
+    }
+
+    @keyframes pomoPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(0.76); opacity: 0.52; }
+    }
+
+    .pomo-time {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--ink-main);
+      line-height: 1;
+    }
+
+    .pomo-btn {
+      background: transparent;
+      border: none;
+      color: var(--icon-sub);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .pomo-btn:hover {
+      background: var(--icon-hover-bg);
+      color: var(--ink-main);
+    }
+
+    .pomo-progress-track {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 2px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: var(--mini-track-bg);
+      overflow: hidden;
+    }
+
+    .pomo-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-rose);
+      border-radius: 999px;
+      transition: width 0.25s linear;
+    }
+
+    .pomo-celebrate-row {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--pomo-celebrate-text);
+      white-space: nowrap;
+    }
+
+    #w-pomodoro.is-celebrate .pomo-active-row,
+    #w-pomodoro.is-celebrate .pomo-progress-track {
+      display: none;
+    }
+
+    #w-pomodoro.is-celebrate .pomo-celebrate-row {
+      display: inline-flex;
+    }
+
+    .pomo-active-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* ----- 2. Smart Sedentary Nudge Glass Card ----- */
+    #w-sedentary {
+      border-radius: 18px;
+      padding: 11px 13px 11px 16px;
+      max-width: 290px;
+      min-width: 242px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .sed-accent {
+      position: absolute;
+      left: 7px;
+      top: 11px;
+      bottom: 11px;
+      width: 3px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--accent-blue), #5AC8FA);
+    }
+
+    .sed-body {
+      flex: 1;
+      min-width: 0;
+      padding-left: 3px;
+    }
+
+    .sed-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-main);
+      line-height: 1.3;
+      margin-bottom: 2px;
+    }
+
+    .sed-desc {
+      font-size: 11.5px;
+      color: var(--ink-sub);
+      line-height: 1.4;
+    }
+
+    .icon-close {
+      background: transparent;
+      border: none;
+      color: var(--icon-sub);
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .icon-close:hover {
+      background: var(--icon-hover-bg);
+      color: var(--ink-main);
+    }
+
+    /* =====================================================================
+       3. iOS Liquid-Glass Smart Music Bar
+          - Mode A (Compact): Ultra-narrow frosted progress capsule (cover + title + time + waveform + live progress hairline)
+          - Mode B (Standard Card): Pure iOS frosted card (52px cover, clean title/artist, 6-bar waveform, inline 0:26 [===---] -3:11 scrubber, bold Apple transport icons)
+          - Mode C (Tap-Cover Big Art): Floating 192px square cover above centered iOS control card
+       ===================================================================== */
+    #w-music {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .music-big-art {
+      display: none;
+      width: 192px;
+      height: 192px;
+      margin-bottom: 10px;
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      background: linear-gradient(140deg, #9BB6FF 0%, #C6A4FF 52%, #FFB3C6 100%);
+      box-shadow: var(--big-art-shadow), 0 0 0 1.5px var(--big-art-ring);
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      animation: bigArtPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .music-big-art:hover {
+      transform: scale(1.018);
+    }
+
+    .music-big-art:active {
+      transform: scale(0.985);
+    }
+
+    @keyframes bigArtPop {
+      from { opacity: 0; transform: scale(0.90) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    #w-music.is-expanded.is-artwork-expanded .music-big-art {
+      display: flex;
+    }
+
+    .music-shell {
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Ultra-soft ambient album-art tint behind frosted glass */
+    .music-ambient {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .music-ambient-img {
+      position: absolute;
+      top: -18%;
+      left: -18%;
+      width: 136%;
+      height: 136%;
+      object-fit: cover;
+      filter: blur(28px) saturate(165%);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    .music-ambient.has-img .music-ambient-img {
+      opacity: var(--ambient-opacity);
+    }
+
+    /* --- Mode A: Ultra-Slim Narrow Progress Capsule --- */
+    #w-music.is-compact .music-shell {
+      border-radius: 18px;
+      padding: 5px 12px 8.5px 6.5px;
+      max-width: 286px;
+      cursor: pointer;
+    }
+
+    #w-music.is-expanded .music-shell {
+      border-radius: 24px;
+      width: 342px;
+      padding: 13px 16px 12px;
+    }
+
+    .music-compact-view {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #w-music.is-expanded .music-compact-view,
+    #w-music.is-expanded .music-mini-progress {
+      display: none;
+    }
+
+    .music-expanded-view {
+      position: relative;
+      z-index: 1;
+      display: none;
+    }
+
+    #w-music.is-expanded .music-expanded-view {
+      display: block;
+    }
+
+    .music-cover-mini {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #FF7597 0%, #8B78FF 55%, #4CC2FF 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--cover-border);
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
+    }
+
+    .music-cover-mini img,
+    .music-cover-lg img,
+    .music-big-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .music-cover-mini.has-img img,
+    .music-cover-lg.has-img img,
+    .music-big-art.has-img img {
+      display: block;
+    }
+
+    .music-cover-mini.has-img svg,
+    .music-cover-lg.has-img svg,
+    .music-big-art.has-img svg {
+      display: none;
+    }
+
+    .music-mini-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 156px;
+      letter-spacing: -0.1px;
+    }
+
+    .music-mini-time {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-sub);
+      flex-shrink: 0;
+    }
+
+    /* Authentic iOS 6-Bar Centered Waveform */
+    .ios-wave {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .ios-wave-mini {
+      height: 12px;
+    }
+
+    .ios-wave-lg {
+      height: 16px;
+      gap: 2.3px;
+    }
+
+    .ios-wave span {
+      width: 2px;
+      border-radius: 999px;
+      background: var(--icon-sub);
+      transform-origin: center;
+      animation: iosWavePulse 1.05s ease-in-out infinite;
+    }
+
+    .ios-wave-mini span:nth-child(1) { height: 4px; animation-delay: 0.00s; }
+    .ios-wave-mini span:nth-child(2) { height: 8px; animation-delay: 0.18s; }
+    .ios-wave-mini span:nth-child(3) { height: 11px; animation-delay: 0.34s; }
+    .ios-wave-mini span:nth-child(4) { height: 9px; animation-delay: 0.50s; }
+    .ios-wave-mini span:nth-child(5) { height: 6px; animation-delay: 0.24s; }
+    .ios-wave-mini span:nth-child(6) { height: 3.5px; animation-delay: 0.62s; }
+
+    .ios-wave-lg span {
+      width: 2.2px;
+    }
+    .ios-wave-lg span:nth-child(1) { height: 4.5px; animation-delay: 0.00s; }
+    .ios-wave-lg span:nth-child(2) { height: 10px; animation-delay: 0.16s; }
+    .ios-wave-lg span:nth-child(3) { height: 15px; animation-delay: 0.32s; }
+    .ios-wave-lg span:nth-child(4) { height: 11px; animation-delay: 0.48s; }
+    .ios-wave-lg span:nth-child(5) { height: 7.5px; animation-delay: 0.22s; }
+    .ios-wave-lg span:nth-child(6) { height: 4px; animation-delay: 0.60s; }
+
+    #w-music.is-paused .ios-wave span {
+      animation: none;
+      transform: scaleY(0.35);
+      opacity: 0.45;
+    }
+
+    @keyframes iosWavePulse {
+      0%, 100% { transform: scaleY(0.38); }
+      50% { transform: scaleY(1); }
+    }
+
+    /* Integrated Bottom Live Progress Hairline on Compact Capsule */
+    .music-mini-progress {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 2.5px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: var(--mini-track-bg);
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .music-mini-progress.is-hidden {
+      opacity: 0;
+    }
+
+    .music-mini-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--mini-track-fill);
+      border-radius: 999px;
+    }
+
+    /* --- Mode B: Standard iOS Card Header --- */
+    .music-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .music-cover-lg {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #FF7597 0%, #8B78FF 52%, #4CC2FF 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--cover-border);
+      box-shadow: var(--cover-shadow);
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+    }
+
+    .music-cover-lg:hover {
+      transform: scale(1.045);
+    }
+
+    .music-cover-lg:active {
+      transform: scale(0.95);
+    }
+
+    .music-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .music-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.28;
+      letter-spacing: -0.2px;
+    }
+
+    .music-artist {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+      line-height: 1.3;
+    }
+
+    /* --- Mode C: Centered Header When Big Artwork Is Expanded (Exact iPhone Screenshot 1) --- */
+    #w-music.is-expanded.is-artwork-expanded .music-top {
+      justify-content: center;
+      position: relative;
+      padding: 0 28px;
+      min-height: 36px;
+    }
+
+    #w-music.is-expanded.is-artwork-expanded .music-cover-lg {
+      display: none;
+    }
+
+    #w-music.is-expanded.is-artwork-expanded .music-meta {
+      text-align: center;
+    }
+
+    #w-music.is-expanded.is-artwork-expanded .ios-wave-lg {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* Optional 2-Line Subtle Rolling Synced Lyrics (Auto-hidden when unavailable) */
+    .music-lyric {
+      display: none;
+      margin-top: 9px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: var(--lyric-bg);
+      border: 1px solid var(--lyric-border);
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .music-lyric.has-lyric {
+      display: flex;
+    }
+
+    .music-lyric-cur-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--lyric-main);
+    }
+
+    .music-lyric-note {
+      color: var(--icon-sub);
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+
+    .music-lyric-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .music-lyric-next {
+      padding-left: 16px;
+      font-size: 10.5px;
+      color: var(--lyric-next);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .music-lyric-next:empty {
+      display: none;
+    }
+
+    /* Authentic iOS Inline Progress Scrubber: 0:26 [====-------] -3:11 */
+    .music-timeline {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .music-timeline.is-hidden {
+      display: none;
+    }
+
+    .music-time-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-sub);
+      flex-shrink: 0;
+      min-width: 28px;
+      line-height: 1;
+    }
+
+    .music-time-rem {
+      text-align: right;
+      min-width: 34px;
+    }
+
+    .music-seek-zone {
+      flex: 1;
+      position: relative;
+      padding: 7px 0;
+      cursor: pointer;
+    }
+
+    .music-seek-zone.no-seek {
+      cursor: default;
+    }
+
+    .music-seek-tip {
+      position: absolute;
+      top: -22px;
+      left: 0;
+      transform: translateX(-50%);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--tip-bg);
+      color: var(--tip-text);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+      opacity: 0;
+      white-space: nowrap;
+      transition: opacity 0.12s ease;
+    }
+
+    .music-seek-zone.is-seeking .music-seek-tip {
+      opacity: 1;
+    }
+
+    .music-bar-track {
+      position: relative;
+      height: 5.5px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      overflow: hidden;
+      transition: height 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .music-seek-zone:not(.no-seek):hover .music-bar-track {
+      height: 7.5px;
+    }
+
+    .music-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--track-fill);
+    }
+
+    /* Iconic Mathematically Centered Apple Controls */
+    .music-controls {
+      margin-top: 7px;
+      display: grid;
+      grid-template-columns: 58px 1fr 58px;
+      align-items: center;
+    }
+
+    .music-left-group {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .music-ctrl-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .music-right-group {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2px;
+    }
+
+    .m-btn {
+      background: transparent;
+      border: none;
+      color: var(--ink-main);
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease, opacity 0.14s ease;
+    }
+
+    .m-btn:hover {
+      background: var(--icon-hover-bg);
+    }
+
+    .m-btn:active {
+      transform: scale(0.88);
+    }
+
+    .m-btn-transport {
+      width: 36px;
+      height: 36px;
+    }
+
+    .m-btn-play {
+      width: 40px;
+      height: 40px;
+    }
+
+    .m-btn-sub {
+      width: 27px;
+      height: 27px;
+      color: var(--icon-sub);
+    }
+
+    .m-btn-sub:hover {
+      color: var(--ink-main);
+    }
+
+    .m-btn.is-active {
+      color: var(--accent-green);
+    }
+
+    .m-btn.is-disabled {
+      opacity: 0.30;
+      pointer-events: none;
+    }
+
+    .m-btn.is-unsupported {
+      display: none;
+    }
+
+    .repeat-one-tag {
+      position: absolute;
+      right: 3px;
+      bottom: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      line-height: 1;
+      display: none;
+    }
+
+    .m-btn.is-repeat-track .repeat-one-tag {
+      display: block;
+    }
+
+    .m-btn-beat.is-beat-on {
+      background: var(--beat-active-bg);
+      color: var(--beat-active-color);
+    }
+
+    /* ----- 4. First-Run Frosted Welcome Onboarding Guide (#w-welcome) ----- */
+    #w-welcome {
+      width: 312px;
+      border-radius: 22px;
+      padding: 14px 16px 13px;
+    }
+
+    .welcome-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .welcome-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .welcome-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px rgba(255, 59, 107, 0.45);
+    }
+
+    .welcome-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink-main);
+      letter-spacing: -0.1px;
+    }
+
+    .welcome-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .welcome-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--ink-sub);
+    }
+
+    .welcome-list strong {
+      color: var(--ink-main);
+      font-weight: 700;
+    }
+
+    .welcome-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 7px;
+      background: var(--lyric-bg);
+      border: 1px solid var(--lyric-border);
+      color: var(--ink-main);
+      font-size: 11px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .welcome-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .welcome-note {
+      font-size: 10.5px;
+      color: var(--ink-sub);
+    }
+
+    .welcome-ok {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--ink-main);
+      color: #FFFFFF;
+      transition: transform 0.12s ease, opacity 0.14s ease;
+    }
+
+    #pet-ui[data-theme="ios-dark"] .welcome-ok {
+      color: #14171F;
+    }
+
+    .welcome-ok:hover {
+      opacity: 0.90;
+    }
+
+    .welcome-ok:active {
+      transform: scale(0.95);
+    }
+
+    /* 5. Modular Plugin Widget Stack (plugins/) */
+    #w-plugins {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      width: 244px;
+    }
+
+    #w-plugins.is-visible {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    .plugin-capsule {
+      padding: 8px 11px;
+      border-radius: 13px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      color: var(--ink-main);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .plugin-cap-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .plugin-cap-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .plugin-cap-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-blue, #0A84FF);
+      flex-shrink: 0;
+    }
+
+    .plugin-cap-title {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .plugin-cap-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--beat-active-bg, rgba(10, 132, 255, 0.14));
+      color: var(--beat-active-color, var(--accent-blue, #0A84FF));
+      flex-shrink: 0;
+    }
+
+    .plugin-cap-sub {
+      font-size: 11px;
+      color: var(--ink-sub);
+    }
+
+    .plugin-cap-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .plugin-cap-btn {
+      border: 1px solid var(--glass-border);
+      background: rgba(128, 128, 128, 0.10);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .plugin-cap-btn:hover {
+      background: var(--beat-active-bg, rgba(10, 132, 255, 0.16));
+    }
+
+    .plugin-cap-btn:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="pet-gl" class="layer-canvas"></canvas>
+  <canvas id="pet-fx" class="layer-canvas"></canvas>
+
+  <div id="pet-ui" data-theme="ios-light">
+    <!-- 1. Mini Pomodoro Focus Pill / Celebration Chip -->
+    <div id="w-pomodoro" class="pet-widget glass-surface" title="點擊暫停或繼續番茄鐘">
+      <div class="pomo-active-row">
+        <span class="pomo-dot"></span>
+        <span id="pomo-time" class="pomo-time tabular">25:00</span>
+        <button id="pomo-toggle" class="pomo-btn" type="button" title="暫停／繼續">
+          <svg id="pomo-icon-pause" width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
+            <rect x="2" y="1.5" width="2.8" height="9" rx="0.8"/>
+            <rect x="7.2" y="1.5" width="2.8" height="9" rx="0.8"/>
+          </svg>
+          <svg id="pomo-icon-play" width="10" height="10" viewBox="0 0 12 12" fill="currentColor" style="display:none">
+            <path d="M3 1.8L10.2 6L3 10.2V1.8Z"/>
+          </svg>
+        </button>
+        <button id="pomo-stop" class="pomo-btn" type="button" title="結束番茄鐘">
+          <svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5"/>
+          </svg>
+        </button>
+      </div>
+      <div class="pomo-celebrate-row">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="#F5A623">
+          <path d="M8 1L9.8 6.2L15 8L9.8 9.8L8 15L6.2 9.8L1 8L6.2 6.2L8 1Z"/>
+        </svg>
+        <span id="pomo-celebrate-text">專注完成！休息 5 分鐘</span>
+      </div>
+      <div class="pomo-progress-track">
+        <div id="pomo-progress-fill" class="pomo-progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- 2. Activity-Aware Sedentary Nudge Glass Card -->
+    <div id="w-sedentary" class="pet-widget glass-surface">
+      <div class="sed-accent"></div>
+      <div class="sed-body">
+        <div id="sed-title" class="sed-title">已連續專注 50 分鐘囉</div>
+        <div class="sed-desc">喝口水、看遠方 20 秒讓眼睛放鬆一下</div>
+      </div>
+      <button id="sed-close" class="icon-close" type="button" title="關閉">
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 4. First-Run Welcome Onboarding Guide Card -->
+    <div id="w-welcome" class="pet-widget glass-surface">
+      <div class="welcome-head">
+        <div class="welcome-title-wrap">
+          <span class="welcome-dot"></span>
+          <span class="welcome-title">初次見面！桌寵互動小指南</span>
+        </div>
+        <button id="welcome-close" class="icon-close" type="button" title="關閉">
+          <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5"/>
+          </svg>
+        </button>
+      </div>
+      <ul class="welcome-list">
+        <li>
+          <span class="welcome-tag" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg>
+          </span>
+          <span><strong>點擊與互動</strong>：單擊彈跳、雙擊坐工作列、摸頭蹭手、左右捏臉、拖曳拎高放手</span>
+        </li>
+        <li>
+          <span class="welcome-tag" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </span>
+          <span><strong>智慧音樂欄</strong>：播歌自動顯示窄進度條，展開可拖曳快進、點封面看大圖</span>
+        </li>
+        <li>
+          <span class="welcome-tag" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <span><strong>小助理與翻譯</strong>：<strong>Ctrl+Alt+C</strong> 免金鑰指令／AI 聊天｜<strong>Ctrl+Alt+S</strong> 框選秒翻譯｜<strong>Ctrl+Alt+T</strong> 待辦</span>
+        </li>
+        <li>
+          <span class="welcome-tag" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.6 5-5.5 8-5.5s6.2 1.9 8 5.5"/></svg>
+          </span>
+          <span><strong>自由換角色</strong>：右鍵「角色包調校工作台」即可拖入自己的透明 PNG 換角</span>
+        </li>
+      </ul>
+      <div class="welcome-foot">
+        <span class="welcome-note">右鍵「系統與說明」可隨時重看</span>
+        <button id="welcome-ok" class="welcome-ok" type="button">開始陪伴</button>
+      </div>
+    </div>
+
+    <!-- 5. Modular Plugin Widget Capsules (plugins/) -->
+    <div id="w-plugins" class="pet-widget"></div>
+
+    <!-- 3. iOS Liquid-Glass Smart Music Bar (Narrow Progress Pill + iOS Card + Tap-Cover Big Art) -->
+    <div id="w-music" class="pet-widget is-compact">
+      <!-- Floating Large Album Artwork (Tap-Cover Mode) -->
+      <div id="music-big-art" class="music-big-art" title="點擊收回大封面">
+        <img id="music-big-art-img" alt="" />
+        <svg width="54" height="54" viewBox="0 0 24 24" fill="rgba(255,255,255,0.92)">
+          <path d="M18 3v11.1a3.5 3.5 0 1 1-2-3.16V6.8l-7 1.75v8.55a3.5 3.5 0 1 1-2-3.16V6.4L18 3z"/>
+        </svg>
+      </div>
+
+      <div class="music-shell glass-surface">
+        <!-- Soft Ambient Album-Art Glow Layer -->
+        <div id="music-ambient" class="music-ambient" aria-hidden="true">
+          <img id="music-ambient-img" class="music-ambient-img" alt="" />
+        </div>
+
+        <!-- Mode A: Ultra-Slim Narrow Progress Capsule -->
+        <div class="music-compact-view">
+          <div id="music-cover-mini" class="music-cover-mini">
+            <img id="music-cover-mini-img" alt="" />
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="#FFFFFF">
+              <path d="M12.5 2.2v7.3a2.4 2.4 0 1 1-1.4-2.2V4.7L6.5 5.8v5.5a2.4 2.4 0 1 1-1.4-2.2V4.4l7.4-2.2z"/>
+            </svg>
+          </div>
+          <span id="music-mini-title" class="music-mini-title">Music</span>
+          <span id="music-mini-time" class="music-mini-time tabular">0:00</span>
+          <span class="ios-wave ios-wave-mini" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </span>
+        </div>
+        <div id="music-mini-progress" class="music-mini-progress">
+          <div id="music-mini-progress-fill" class="music-mini-progress-fill"></div>
+        </div>
+
+        <!-- Mode B & C: iOS Liquid-Glass Music Card -->
+        <div class="music-expanded-view">
+          <div class="music-top">
+            <button id="music-cover-lg" class="music-cover-lg" type="button" title="點擊展開大封面">
+              <img id="music-cover-lg-img" alt="" />
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(255,255,255,0.92)">
+                <path d="M18 3v11.1a3.5 3.5 0 1 1-2-3.16V6.8l-7 1.75v8.55a3.5 3.5 0 1 1-2-3.16V6.4L18 3z"/>
+              </svg>
+            </button>
+            <div class="music-meta">
+              <div id="music-title" class="music-title">未播放音樂</div>
+              <div id="music-artist" class="music-artist"></div>
+            </div>
+            <span class="ios-wave ios-wave-lg" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </span>
+          </div>
+
+          <div id="music-lyric" class="music-lyric">
+            <div class="music-lyric-cur-row">
+              <span class="music-lyric-note">♪</span>
+              <span id="music-lyric-text" class="music-lyric-text"></span>
+            </div>
+            <div id="music-lyric-next" class="music-lyric-next"></div>
+          </div>
+
+          <div id="music-timeline" class="music-timeline">
+            <span id="music-time-cur" class="music-time-label tabular">0:00</span>
+            <div id="music-seek-zone" class="music-seek-zone" title="點擊進度條跳轉時間">
+              <div id="music-seek-tip" class="music-seek-tip tabular">0:00</div>
+              <div class="music-bar-track">
+                <div id="music-bar-fill" class="music-bar-fill"></div>
+              </div>
+            </div>
+            <span id="music-time-dur" class="music-time-label music-time-rem tabular">-0:00</span>
+          </div>
+
+          <div class="music-controls">
+            <div class="music-left-group">
+              <button id="music-btn-repeat" class="m-btn m-btn-sub" type="button" title="切換循環模式">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="17 1 21 5 17 9"></polyline>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                  <polyline points="7 23 3 19 7 15"></polyline>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                </svg>
+                <span class="repeat-one-tag">1</span>
+              </button>
+            </div>
+
+            <div class="music-ctrl-group">
+              <button id="music-btn-prev" class="m-btn m-btn-transport" type="button" title="上一首">
+                <svg width="24" height="16" viewBox="0 0 28 18" fill="currentColor">
+                  <path d="M13.6 2.1c.7-.42 1.6.08 1.6.9v12c0 .82-.9 1.32-1.6.9L3.1 9.9c-.68-.4-.68-1.4 0-1.8l10.5-6zM25.6 2.1c.7-.42 1.6.08 1.6.9v12c0 .82-.9 1.32-1.6.9L15.1 9.9c-.68-.4-.68-1.4 0-1.8l10.5-6z"/>
+                </svg>
+              </button>
+              <button id="music-btn-play" class="m-btn m-btn-play" type="button" title="播放／暫停">
+                <svg id="music-icon-pause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="4.6" y="3.2" width="5.3" height="17.6" rx="1.8"/>
+                  <rect x="14.1" y="3.2" width="5.3" height="17.6" rx="1.8"/>
+                </svg>
+                <svg id="music-icon-play" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="display:none;margin-left:2px">
+                  <path d="M6.4 3.7c0-1.1 1.2-1.78 2.15-1.22l12.4 7.3c.93.55.93 1.9 0 2.44l-12.4 7.3c-.95.56-2.15-.12-2.15-1.22V3.7z"/>
+                </svg>
+              </button>
+              <button id="music-btn-next" class="m-btn m-btn-transport" type="button" title="下一首">
+                <svg width="24" height="16" viewBox="0 0 28 18" fill="currentColor">
+                  <path d="M2.4 2.1c-.7-.42-1.6.08-1.6.9v12c0 .82.9 1.32 1.6.9l10.5-6c.68-.4.68-1.4 0-1.8L2.4 2.1zM14.4 2.1c-.7-.42-1.6.08-1.6.9v12c0 .82.9 1.32 1.6.9l10.5-6c.68-.4.68-1.4 0-1.8l-10.5-6z"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="music-right-group">
+              <button id="music-btn-beat" class="m-btn m-btn-sub m-btn-beat" type="button" title="開關聽歌輕節拍點頭互動">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l11-2v13"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <circle cx="17" cy="16" r="3"/>
+                </svg>
+              </button>
+              <button id="music-btn-collapse" class="m-btn m-btn-sub" type="button" title="收合為窄進度膠囊">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./shared_presets.js"></script>
+  <script src="./theme_utils.js"></script>
+  <script src="./src/renderer/shaders.js"></script>
+  <script src="./src/renderer/audio_fx.js"></script>
+  <script src="./src/renderer/dialogues.js"></script>
+  <script src="./src/renderer/plugins_host.js"></script>
+  <script src="./renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="ios-light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;" />
+  <title>Chibi 角色包調校工作台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== Style B · Porcelain Studio (Daylight Default) ===== */
+    html[data-theme="ios-light"] {
+      --bg: #FFFFFF;
+      --bg-flat: #FFFFFF;
+      --topbar-bg: #F9FAFB;
+      --panel-bg: #F7F8FA;
+      --panel-border: #E5E7EB;
+      --panel-shadow: none;
+      --ink-main: #111827;
+      --ink-sub: #4B5563;
+      --ink-mute: #8C95A3;
+      --divider: #E5E7EB;
+      --input-bg: #FFFFFF;
+      --input-focus-bg: #FFFFFF;
+      --input-border: #D1D5DB;
+      --focus-ring: rgba(37, 99, 235, 0.14);
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --btn-pri-bg: #2563EB;
+      --btn-pri-ink: #FFFFFF;
+      --btn-pri-shadow: none;
+      --ghost-bg: #FFFFFF;
+      --ghost-hover: #F3F4F6;
+      --ghost-border: #D1D5DB;
+      --ghost-ink: #1F2937;
+      --danger-bg: rgba(220, 38, 38, 0.07);
+      --danger-hover: rgba(220, 38, 38, 0.14);
+      --danger-border: rgba(220, 38, 38, 0.28);
+      --danger-ink: #DC2626;
+      --ok-ink: #16A34A;
+      --ok-bg: rgba(22, 163, 74, 0.09);
+      --ok-border: rgba(22, 163, 74, 0.45);
+      --req-border: rgba(220, 38, 38, 0.42);
+      --req-ink: #DC2626;
+      --badge-bg: #2563EB;
+      --badge-ink: #FFFFFF;
+      --checker-a: rgba(15, 23, 42, 0.04);
+      --checker-bg: #FFFFFF;
+      --canvas-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+      --scroll-thumb: rgba(17, 24, 39, 0.16);
+      --win-shadow: 0 10px 26px rgba(15, 23, 42, 0.15), 0 2px 6px rgba(15, 23, 42, 0.07);
+    }
+
+    /* ===== Style A · Obsidian Pro (Night Mode) ===== */
+    html[data-theme="ios-dark"] {
+      --bg: #16171C;
+      --bg-flat: #16171C;
+      --topbar-bg: #121318;
+      --panel-bg: #121318;
+      --panel-border: rgba(255, 255, 255, 0.09);
+      --panel-shadow: none;
+      --ink-main: #F3F4F6;
+      --ink-sub: #B4B9C6;
+      --ink-mute: #7C8292;
+      --divider: rgba(255, 255, 255, 0.09);
+      --input-bg: #1B1D24;
+      --input-focus-bg: #1F212B;
+      --input-border: rgba(255, 255, 255, 0.15);
+      --focus-ring: rgba(99, 102, 241, 0.22);
+      --accent: #6366F1;
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --btn-pri-bg: #6366F1;
+      --btn-pri-ink: #FFFFFF;
+      --btn-pri-shadow: none;
+      --ghost-bg: #1F212B;
+      --ghost-hover: #282B38;
+      --ghost-border: rgba(255, 255, 255, 0.14);
+      --ghost-ink: #E5E7EB;
+      --danger-bg: rgba(248, 113, 113, 0.12);
+      --danger-hover: rgba(248, 113, 113, 0.22);
+      --danger-border: rgba(248, 113, 113, 0.30);
+      --danger-ink: #FCA5A5;
+      --ok-ink: #4ADE80;
+      --ok-bg: rgba(74, 222, 128, 0.13);
+      --ok-border: rgba(74, 222, 128, 0.45);
+      --req-border: rgba(248, 113, 113, 0.48);
+      --req-ink: #FCA5A5;
+      --badge-bg: #6366F1;
+      --badge-ink: #FFFFFF;
+      --checker-a: rgba(255, 255, 255, 0.035);
+      --checker-bg: #1B1D24;
+      --canvas-shadow: none;
+      --scroll-thumb: rgba(255, 255, 255, 0.17);
+      --win-shadow: 0 12px 30px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.30);
+    }
+
+    /* ===== Style C · Warm Editorial (Optional Boutique Theme) ===== */
+    html[data-theme="warm-editorial"] {
+      --bg: #FAF9F6;
+      --bg-flat: #FAF9F6;
+      --topbar-bg: #F5F3ED;
+      --panel-bg: #F3F1EB;
+      --panel-border: #E5E1D8;
+      --panel-shadow: none;
+      --ink-main: #1F1E1C;
+      --ink-sub: #5B564E;
+      --ink-mute: #8C857B;
+      --divider: #E5E1D8;
+      --input-bg: #FFFFFF;
+      --input-focus-bg: #FFFFFF;
+      --input-border: #D3CEC2;
+      --focus-ring: rgba(217, 107, 79, 0.16);
+      --accent: #D96B4F;
+      --accent-soft: rgba(217, 107, 79, 0.12);
+      --btn-pri-bg: #D96B4F;
+      --btn-pri-ink: #FFFFFF;
+      --btn-pri-shadow: none;
+      --ghost-bg: #FAF9F6;
+      --ghost-hover: #EFECE4;
+      --ghost-border: #D3CEC2;
+      --ghost-ink: #1F1E1C;
+      --danger-bg: rgba(201, 74, 56, 0.08);
+      --danger-hover: rgba(201, 74, 56, 0.16);
+      --danger-border: rgba(201, 74, 56, 0.28);
+      --danger-ink: #C94A38;
+      --ok-ink: #2F7D57;
+      --ok-bg: rgba(47, 125, 87, 0.10);
+      --ok-border: rgba(47, 125, 87, 0.42);
+      --req-border: rgba(201, 74, 56, 0.44);
+      --req-ink: #C94A38;
+      --badge-bg: #D96B4F;
+      --badge-ink: #FFFFFF;
+      --checker-a: rgba(31, 30, 28, 0.04);
+      --checker-bg: #FFFFFF;
+      --canvas-shadow: 0 2px 10px rgba(31, 30, 28, 0.05);
+      --scroll-thumb: rgba(31, 30, 28, 0.16);
+      --win-shadow: 0 10px 26px rgba(31, 30, 28, 0.14), 0 2px 6px rgba(31, 30, 28, 0.06);
+    }
+
+    body {
+      background: transparent;
+      padding: 10px;
+      color: var(--ink-main);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--bg);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--win-shadow);
+    }
+
+    .topbar {
+      height: 54px;
+      padding: 0 14px 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--divider);
+      background: var(--topbar-bg);
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+    }
+
+    .top-actions {
+      -webkit-app-region: no-drag;
+    }
+
+    .studio-win-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--divider);
+      margin: 0 4px;
+    }
+
+    .studio-win-btn {
+      width: 28px;
+      height: 26px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-sub);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .studio-win-btn:hover {
+      background: var(--ghost-hover);
+      color: var(--ink-main);
+    }
+
+    .studio-win-close:hover {
+      background: #E11D48;
+      color: #FFFFFF;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--btn-pri-bg);
+      color: var(--btn-pri-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-main);
+      letter-spacing: -0.15px;
+    }
+
+    .brand-copy span {
+      font-size: 11px;
+      color: var(--ink-mute);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .status-msg {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ok-ink);
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-msg.is-err { color: var(--danger-ink); }
+
+    .btn-primary {
+      background: var(--btn-pri-bg);
+      color: var(--btn-pri-ink);
+      border: none;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--btn-pri-shadow);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) { opacity: 0.90; }
+    .btn-primary:active:not(:disabled) { transform: scale(0.97); }
+    .btn-primary:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(384px, 1fr) 488px;
+      gap: 16px;
+      padding: 15px 18px;
+    }
+
+    /* Left Preview Stage */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      max-width: 486px;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      background:
+        linear-gradient(45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--checker-a) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--checker-a) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--checker-a) 75%),
+        var(--checker-bg);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--canvas-shadow);
+      overflow: hidden;
+      cursor: crosshair;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .canvas-box.is-panning { cursor: grabbing; }
+
+    .canvas-box.is-dragover {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .canvas-box.is-eye-test {
+      cursor: move;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    #studio-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .zoom-hud {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--topbar-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.10);
+      z-index: 5;
+    }
+
+    .zoom-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7.5px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .zoom-btn:hover { color: var(--ink-main); background: var(--ghost-bg); }
+    .zoom-btn.is-active { background: var(--btn-pri-bg); color: var(--btn-pri-ink); }
+
+    .stage-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 26px;
+      gap: 8px;
+      pointer-events: none;
+      color: var(--ink-sub);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
+    .stage-empty-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: var(--ghost-bg);
+      border: 1px solid var(--panel-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-sub);
+      margin-bottom: 2px;
+    }
+
+    .stage-empty.is-hidden { display: none; }
+
+    .stage-bar {
+      width: 100%;
+      max-width: 486px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--panel-shadow);
+      border-radius: 13px;
+      padding: 9px 12px;
+      font-size: 11.5px;
+      color: var(--ink-sub);
+    }
+
+    .stage-bar select, .stage-bar input[type="range"] {
+      accent-color: var(--accent);
+    }
+
+    .stage-bar select {
+      background: var(--input-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--input-border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11.5px;
+      outline: none;
+      transition: border-color 0.14s ease;
+    }
+
+    .stage-bar select:focus {
+      border-color: var(--accent);
+    }
+
+    .stage-tip {
+      width: 100%;
+      max-width: 486px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--panel-shadow);
+      border-radius: 13px;
+      padding: 10px 13px;
+      font-size: 11.5px;
+      line-height: 1.58;
+      color: var(--ink-sub);
+    }
+
+    .stage-tip strong {
+      color: var(--ink-main);
+      font-weight: 700;
+    }
+
+    /* Right Controls Column */
+    .controls-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+
+    .controls-col::-webkit-scrollbar { width: 4px; }
+    .controls-col::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 4px; }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--panel-shadow);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-main);
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .step-badge {
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      background: var(--badge-bg);
+      color: var(--badge-ink);
+      font-size: 10.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .panel-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-mute);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      margin-bottom: 4.5px;
+    }
+
+    .field input {
+      width: 100%;
+      height: 33px;
+      border-radius: 9px;
+      border: 1px solid var(--input-border);
+      background: var(--input-bg);
+      color: var(--ink-main);
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      background: var(--input-focus-bg);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .slot-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 7.5px 9px;
+      border-radius: 9px;
+      border: 1px dashed var(--input-border);
+      background: var(--input-bg);
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+    }
+
+    .slot-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--ink-main);
+    }
+
+    .slot-btn.is-loaded {
+      border-style: solid;
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+    }
+
+    .slot-btn.is-required:not(.is-loaded) {
+      border-color: var(--req-border);
+      color: var(--req-ink);
+    }
+
+    .slot-clear {
+      font-size: 13px;
+      line-height: 1;
+      color: var(--danger-ink);
+      padding: 1px 4px;
+      border-radius: 5px;
+      display: none;
+    }
+
+    .slot-btn.is-loaded .slot-clear { display: inline; }
+    .slot-clear:hover { background: var(--danger-bg); }
+
+    .pin-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .pin-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7.5px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--panel-border);
+      background: var(--input-bg);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .pin-btn:hover {
+      background: var(--ghost-hover);
+    }
+
+    .pin-btn.is-active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px var(--focus-ring);
+    }
+
+    .pin-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .pin-coord {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--ink-mute);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eye-radius-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: var(--ink-sub);
+    }
+
+    .eye-radius-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+
+    .check-row {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11.5px;
+      color: var(--ink-sub);
+    }
+
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .check-row input[type="checkbox"],
+    .stage-bar input[type="checkbox"] {
+      accent-color: var(--accent);
+    }
+
+    .pack-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--divider);
+    }
+
+    .pack-bar select {
+      flex: 1;
+      height: 32px;
+      background: var(--input-bg);
+      color: var(--ink-main);
+      border: 1px solid var(--input-border);
+      border-radius: 9px;
+      padding: 0 9px;
+      font-family: inherit;
+      font-size: 11.5px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .pack-bar select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .btn-ghost {
+      background: var(--ghost-bg);
+      border: 1px solid var(--ghost-border);
+      color: var(--ghost-ink);
+      border-radius: 8px;
+      height: 32px;
+      padding: 0 11px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+
+    .btn-ghost-sm {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7.5px;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--ghost-hover);
+      color: var(--ink-main);
+    }
+
+    .btn-ghost:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost.is-danger {
+      color: var(--danger-ink);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .btn-ghost.is-danger:hover:not(:disabled) {
+      background: var(--danger-hover);
+    }
+
+    .btn-ghost.is-active-test {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    #file-picker { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1>Chibi 角色包調校工作台</h1>
+          <span>拖入透明 PNG → 標記眼珠與臉頰 → 一鍵匯出切換</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="status-msg" class="status-msg"></span>
+        <button id="btn-export-chibipack" class="btn-ghost" type="button" disabled title="先匯出角色包後，打包成單一 .chibipack 檔分享">打包 .chibipack</button>
+        <button id="btn-export" class="btn-primary" type="button" disabled>匯出並立即切換</button>
+        <span class="studio-win-sep"></span>
+        <button id="studio-win-min" class="studio-win-btn" type="button" title="最小化">
+          <svg width="11" height="11" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.3"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+        </button>
+        <button id="studio-win-close" class="studio-win-btn studio-win-close" type="button" title="關閉工作台">
+          <svg width="11" height="11" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <div class="stage-col">
+        <div id="canvas-box" class="canvas-box">
+          <canvas id="studio-canvas" width="512" height="512"></canvas>
+          <div class="zoom-hud" title="放大方便精準點選眼珠中心（滾輪縮放、右鍵拖曳平移）">
+            <button class="zoom-btn is-active" data-zoom="1" type="button">1×</button>
+            <button class="zoom-btn" data-zoom="1.5" type="button">1.5×</button>
+            <button class="zoom-btn" data-zoom="2" type="button">2×</button>
+          </div>
+          <div id="stage-empty" class="stage-empty">
+            <div class="stage-empty-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div>拖曳透明去背 PNG 到這裡，或點擊右側「idle.png」選擇圖片</div>
+            <div style="font-size:11px;opacity:0.72">系統會自動裁切置中並將腳底貼齊基準線 (y = 490)</div>
+          </div>
+        </div>
+        <div class="stage-bar">
+          <span>預覽：
+            <select id="preview-pose">
+              <option value="idle">待機 (idle)</option>
+              <option value="blink">閉眼 (blink)</option>
+              <option value="happy">開心 (happy)</option>
+              <option value="sitting">坐姿 (sitting)</option>
+              <option value="dangling">拎起 (dangling)</option>
+            </select>
+          </span>
+          <button id="btn-eye-test" class="btn-ghost btn-ghost-sm" type="button" title="標記左右眼後可移動滑鼠即時預覽轉眼效果">測試轉眼</button>
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+            <input id="chk-auto-align" type="checkbox" checked />
+            <span>自動對齊</span>
+          </label>
+        </div>
+        <div class="stage-tip">
+          <strong>精準定位提示：</strong>點右上角 <strong>1.5× / 2×</strong>（或滾輪縮放、右鍵拖曳平移）放大臉部後點擊眼珠中心最精準；標記完按<strong>「測試轉眼」</strong>即可即時預覽效果。
+        </div>
+      </div>
+
+      <div class="controls-col">
+        <div class="panel">
+          <div class="panel-title">
+            <span class="panel-title-left"><span class="step-badge">1</span>角色基本資訊與管理</span>
+            <span class="panel-sub">可新建或載入既有角色微調</span>
+          </div>
+          <div class="pack-bar">
+            <select id="existing-pack-sel" title="選擇既有角色包">
+              <option value="">— 新建空白角色包 —</option>
+            </select>
+            <button id="btn-load-pack" class="btn-ghost" type="button" disabled>載入編輯</button>
+            <button id="btn-reset-edit" class="btn-ghost" type="button" title="清空目前畫布與所有已選圖片，重新開始">重置</button>
+            <button id="btn-del-pack" class="btn-ghost is-danger" type="button" disabled>刪除</button>
+          </div>
+          <div class="meta-grid">
+            <div class="field">
+              <label for="char-name">顯示名稱（支援中文）</label>
+              <input id="char-name" type="text" maxlength="40" placeholder="例如：銀髮小貓" value="我的新桌寵" />
+            </div>
+            <div class="field">
+              <label for="char-id">資料夾代號（英文／數字）</label>
+              <input id="char-id" type="text" maxlength="32" placeholder="例如：silver_cat" value="my_chibi" />
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span class="panel-title-left"><span class="step-badge">2</span>放入姿勢圖（最少 1 張 idle.png）</span>
+            <span class="panel-sub">點擊選檔或直接拖放</span>
+          </div>
+          <div id="slot-grid" class="slot-grid"></div>
+          <input id="file-picker" type="file" accept="image/png,image/webp" />
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span class="panel-title-left"><span class="step-badge">3</span>畫布標記定位（轉眼珠＋捏臉）</span>
+            <span class="panel-sub">選填，不標記走通用模式</span>
+          </div>
+          <div class="pin-grid">
+            <button class="pin-btn is-active" data-pin="eyeL" type="button">
+              <span class="pin-dot" style="background:#0A84FF"></span>
+              <span>左眼中心</span>
+              <span id="coord-eyeL" class="pin-coord">未設定</span>
+            </button>
+            <button class="pin-btn" data-pin="eyeR" type="button">
+              <span class="pin-dot" style="background:#0A84FF"></span>
+              <span>右眼中心</span>
+              <span id="coord-eyeR" class="pin-coord">未設定</span>
+            </button>
+            <button class="pin-btn" data-pin="cheekL" type="button">
+              <span class="pin-dot" style="background:#F2577D"></span>
+              <span>左臉頰（捏臉）</span>
+              <span id="coord-cheekL" class="pin-coord">未設定</span>
+            </button>
+            <button class="pin-btn" data-pin="cheekR" type="button">
+              <span class="pin-dot" style="background:#F2577D"></span>
+              <span>右臉頰（捏臉）</span>
+              <span id="coord-cheekR" class="pin-coord">未設定</span>
+            </button>
+            <button class="pin-btn" data-pin="pinch" type="button">
+              <span class="pin-dot" style="background:#18A957"></span>
+              <span>拎起點</span>
+              <span id="coord-pinch" class="pin-coord">256, 76</span>
+            </button>
+            <button class="pin-btn" data-pin="sitSeat" type="button">
+              <span class="pin-dot" style="background:#E6A82E"></span>
+              <span>坐姿工作列線</span>
+              <span id="coord-sitSeat" class="pin-coord">y = 364</span>
+            </button>
+          </div>
+
+          <div class="eye-radius-row">
+            <span>眼珠轉動半徑：<strong id="eye-rad-val">18</strong> px</span>
+            <input id="eye-rad" type="range" min="10" max="34" value="18" />
+          </div>
+
+          <div class="check-row">
+            <label><input id="chk-activate" type="checkbox" checked /><span>匯出後立即切換成此角色</span></label>
+            <button id="btn-clear-pins" class="btn-ghost btn-ghost-sm" type="button" style="margin-left:auto">清除眼／臉標記</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./theme_utils.js"></script>
+  <script src="./rig_studio.js"></script>
+</body>
+</html>

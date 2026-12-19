@@ -1,0 +1,25 @@
+{
+  "id": "countdown",
+  "name": "日曆倒數日膠囊",
+  "version": "1.0.0",
+  "author": "Chibi Engine",
+  "description": "在桌寵旁以極簡膠囊顯示重要目標日倒數天數（純本機計算、零聯網）",
+  "category": "widget",
+  "icon": "calendar",
+  "entry": "index.js",
+  "settingsSchema": [
+    {
+      "key": "title",
+      "label": "倒數標題",
+      "type": "text",
+      "default": "新年倒數",
+      "placeholder": "例如：期末考、發薪日、旅行出發"
+    },
+    {
+      "key": "targetDate",
+      "label": "目標日期",
+      "type": "date",
+      "default": "2027-01-01"
+    }
+  ]
+}
