@@ -1,0 +1,26 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+out/
+build/
+runtime/
+*.zip
+*.exe
+*.lnk
+*.log
+*.tmp
+
+# Personal user configuration & encrypted API keys (NEVER commit!)
+settings.json
+ai_config.json
+*.env
+.env*
+
+# User-imported character packs (keep characters/README.md only so copyrighted art is never pushed by mistake)
+characters/*
+!characters/README.md
+
+# Local raw source / scratch files
+raw/
+.DS_Store
+Thumbs.db
