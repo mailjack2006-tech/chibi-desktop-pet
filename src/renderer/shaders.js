@@ -15,6 +15,7 @@
     uniform float u_scale;      // displaySize / 512.0
     uniform int u_mode;         // 0 = standing, 1 = low-lift, 2 = sitting, 4 = high-lift, 5 = falling
     uniform int u_rigType;      // 1 = precision_9pose, 2 = custom_calibrated, 0 = generic
+    uniform int u_layerMode;    // 0 = single-layer, 1 = high-lift body+legs, 2 = high-lift armL, 3 = high-lift armR
     uniform float u_time;
 
     // Live2D continuous parameters
@@ -72,51 +73,70 @@
 
       if (u_mode == 4) {
         // === HIGH-ALTITUDE BACK-LIFTED LIMP DROOP (glued 100% under cursor at pinch anchor) ===
+        // Supports independent multi-layer passes (u_layerMode: 1=body+legs, 2=armL, 3=armR) and 0=single-layer fallback.
         vec2 pinch = isMask ? vec2(348.0, 171.0) : u_pinchAnchor;
         float t = clamp((orig.y - pinch.y) / max(120.0, (isMask ? 466.0 : 470.0) - pinch.y), 0.0, 1.0);
+        float sharedArm = sin(u_time * 3.5) * 0.09 + u_whipBend * 0.0062;
 
-        // 1) Independent Left & Right limp hanging arms swinging asynchronously under gravity
-        float wArmL = smoothstep(isMask ? 292.0 : 268.0, isMask ? 326.0 : 304.0, orig.y)
-                    * bandX(orig.x, isMask ? 188.0 : 145.0, isMask ? 206.0 : 175.0, isMask ? 258.0 : 256.0, isMask ? 242.0 : 232.0);
-        float wArmR = smoothstep(isMask ? 290.0 : 268.0, isMask ? 324.0 : 304.0, orig.y)
-                    * bandX(orig.x, isMask ? 252.0 : 246.0, isMask ? 268.0 : 268.0, isMask ? 324.0 : 336.0, isMask ? 306.0 : 308.0);
-        float sharedArm = sin(u_time * 3.5) * 0.09 + u_whipBend * 0.0068;
-        if (wArmL > 0.001) {
-          p = mix(p, rotate2d(p, isMask ? vec2(228.0, 302.0) : vec2(215.0, 290.0), sharedArm + sin(u_time * 4.5 + 0.35) * 0.075), wArmL);
-        }
-        if (wArmR > 0.001) {
-          p = mix(p, rotate2d(p, isMask ? vec2(284.0, 302.0) : vec2(280.0, 290.0), sharedArm + sin(u_time * 4.9 - 0.85) * 0.075), wArmR);
+        if (u_layerMode == 2) {
+          // Layered Left Arm pass: pinned smoothly at shoulder under collar, swinging cleanly over hair
+          float wSwingL = smoothstep(isMask ? 306.0 : 268.0, isMask ? 332.0 : 304.0, orig.y);
+          if (wSwingL > 0.001) {
+            p = mix(p, rotate2d(p, isMask ? vec2(224.0, 310.0) : vec2(215.0, 290.0), sharedArm + sin(u_time * 4.5 + 0.35) * 0.075), wSwingL);
+          }
+        } else if (u_layerMode == 3) {
+          // Layered Right Arm + Tassel pass: independent shoulder swing in front of body & left leg (zero leg distortion!)
+          float wSwingR = smoothstep(isMask ? 298.0 : 268.0, isMask ? 326.0 : 304.0, orig.y);
+          if (wSwingR > 0.001) {
+            p = mix(p, rotate2d(p, isMask ? vec2(290.0, 302.0) : vec2(280.0, 290.0), sharedArm + sin(u_time * 4.9 - 0.85) * 0.075), wSwingR);
+          }
+        } else {
+          if (u_layerMode == 0) {
+            // Single-layer fallback (for characters without split arm layers): cap y cleanly below hands
+            float armCapY = smoothstep(isMask ? 404.0 : 394.0, isMask ? 372.0 : 362.0, orig.y);
+            float wArmL = smoothstep(isMask ? 292.0 : 268.0, isMask ? 326.0 : 304.0, orig.y) * armCapY
+                        * bandX(orig.x, isMask ? 188.0 : 145.0, isMask ? 206.0 : 175.0, isMask ? 258.0 : 256.0, isMask ? 242.0 : 232.0);
+            float wArmR = smoothstep(isMask ? 290.0 : 268.0, isMask ? 324.0 : 304.0, orig.y) * armCapY
+                        * bandX(orig.x, isMask ? 252.0 : 246.0, isMask ? 268.0 : 268.0, isMask ? 308.0 : 320.0, isMask ? 292.0 : 296.0);
+            if (wArmL > 0.001) {
+              p = mix(p, rotate2d(p, isMask ? vec2(228.0, 302.0) : vec2(215.0, 290.0), sharedArm + sin(u_time * 4.5 + 0.35) * 0.075), wArmL);
+            }
+            if (wArmR > 0.001) {
+              p = mix(p, rotate2d(p, isMask ? vec2(284.0, 302.0) : vec2(280.0, 290.0), sharedArm + sin(u_time * 4.9 - 0.85) * 0.075), wArmR);
+            }
+          }
+
+          // Coupled-pendulum Left & Right dangling legs with smooth, grid-safe ramps inside transparent gaps
+          float legTop0 = isMask ? 340.0 : 342.0;
+          float legTop1 = isMask ? 376.0 : 378.0;
+          float wLegL = smoothstep(legTop0, legTop1, orig.y)
+                      * bandX(orig.x, isMask ? 293.0 : 266.0, isMask ? 307.0 : 294.0, isMask ? 362.0 : 354.0, isMask ? 349.0 : 336.0);
+          float wLegR = smoothstep(legTop0, legTop1, orig.y)
+                      * bandX(orig.x, isMask ? 350.0 : 340.0, isMask ? 363.0 : 358.0, isMask ? 426.0 : 438.0, isMask ? 410.0 : 412.0);
+          float sharedLeg = sin(u_time * 3.6) * (isMask ? 0.088 : 0.085) + u_whipBend * (isMask ? 0.0052 : 0.0048);
+          if (wLegL > 0.001) {
+            p = mix(p, rotate2d(p, vec2(isMask ? 330.0 : 322.0, 348.0), sharedLeg + sin(u_time * 4.4 + 0.25) * 0.042), wLegL);
+          }
+          if (wLegR > 0.001) {
+            p = mix(p, rotate2d(p, vec2(isMask ? 384.0 : 378.0, 348.0), sharedLeg + sin(u_time * 4.4 - 0.55) * 0.042), wLegR);
+          }
+
+          // Draping hair curtain + trailing back coat/scarf sway (body pass only; cap wBack strictly to coat-tail above y=394 so right leg stays rigid!)
+          float wHair = smoothstep(isMask ? 235.0 : 230.0, isMask ? 165.0 : 155.0, orig.x)
+                      * smoothstep(isMask ? 200.0 : 190.0, isMask ? 405.0 : 370.0, orig.y);
+          p.x += wHair * sin(u_time * 3.3 - orig.y * 0.016) * (isMask ? 6.0 : 5.8);
+          float wBack = smoothstep(isMask ? 406.0 : 350.0, isMask ? 426.0 : 410.0, orig.x)
+                      * smoothstep(isMask ? 255.0 : 240.0, isMask ? 345.0 : 365.0, orig.y)
+                      * (isMask ? smoothstep(398.0, 372.0, orig.y) : 1.0);
+          p.x += wBack * (sin(u_time * (isMask ? 4.6 : 4.5) - orig.y * (isMask ? 0.025 : 0.024)) * (isMask ? 4.5 : 4.6) + u_whipBend * 0.22);
         }
 
-        // 2) Coupled-pendulum Left & Right dangling legs with trailing phase lag
-        float legTop0 = isMask ? 340.0 : 342.0;
-        float legTop1 = isMask ? 376.0 : 378.0;
-        float wLegL = smoothstep(legTop0, legTop1, orig.y)
-                    * bandX(orig.x, isMask ? 298.0 : 266.0, isMask ? 314.0 : 294.0, isMask ? 364.0 : 354.0, isMask ? 350.0 : 336.0);
-        float wLegR = smoothstep(legTop0, legTop1, orig.y)
-                    * bandX(orig.x, isMask ? 356.0 : 340.0, isMask ? 370.0 : 358.0, isMask ? 424.0 : 438.0, isMask ? 408.0 : 412.0);
-        float sharedLeg = sin(u_time * 3.6) * (isMask ? 0.088 : 0.085) + u_whipBend * (isMask ? 0.0052 : 0.0048);
-        if (wLegL > 0.001) {
-          p = mix(p, rotate2d(p, vec2(isMask ? 336.0 : 322.0, 348.0), sharedLeg + sin(u_time * 4.4 + 0.25) * 0.042), wLegL);
-        }
-        if (wLegR > 0.001) {
-          p = mix(p, rotate2d(p, vec2(isMask ? 384.0 : 378.0, 348.0), sharedLeg + sin(u_time * 4.4 - 0.55) * 0.042), wLegR);
-        }
-
-        // 3) Draping hair curtain + trailing back coat/scarf sway + quadratic body whip lag
-        float wHair = smoothstep(isMask ? 235.0 : 230.0, isMask ? 165.0 : 155.0, orig.x)
-                    * smoothstep(isMask ? 200.0 : 190.0, isMask ? 405.0 : 370.0, orig.y);
-        p.x += wHair * sin(u_time * 3.3 - orig.y * 0.016) * (isMask ? 6.0 : 5.8);
-        float wBack = smoothstep(isMask ? 388.0 : 350.0, isMask ? 424.0 : 410.0, orig.x)
-                    * smoothstep(isMask ? 255.0 : 240.0, isMask ? 345.0 : 365.0, orig.y);
-        p.x += wBack * (sin(u_time * (isMask ? 4.6 : 4.5) - orig.y * (isMask ? 0.025 : 0.024)) * (isMask ? 4.5 : 4.6) + u_whipBend * 0.22);
+        // Shared body whip, head sag, elastic cloth pull, squash & global pendulum (keeps shoulders 100% locked!)
         p.x += u_whipBend * (t * t);
 
-        // 4) Gentle limp head sag bobbing
         float wHeadSag = gauss2d(orig, isMask ? vec2(215.0, 210.0) : vec2(210.0, 200.0), isMask ? vec2(95.0, 85.0) : vec2(96.0, 86.0));
         p.y += wHeadSag * (2.2 + sin(u_time * 3.1) * (isMask ? 2.0 : 2.1));
 
-        // 5) 2D Elastic Cloth Stretch centered dynamically around pinch anchor (head rides rigidly)
         float vertCone = smoothstep(pinch.y + (isMask ? 114.0 : 108.0), pinch.y, orig.y);
         float horizCone = bandX(orig.x, pinch.x - (isMask ? 54.0 : 58.0), pinch.x - (isMask ? 2.0 : 0.0), pinch.x + 84.0, pinch.x + (isMask ? 6.0 : 8.0));
         float wTip = clamp(max(pow(clamp(vertCone * horizCone, 0.0, 1.0), 0.72), gauss2d(orig, pinch, isMask ? vec2(22.0, 26.0) : vec2(24.0, 28.0))), 0.0, 1.0);
@@ -423,6 +443,7 @@
 
     uniform int u_mode;
     uniform int u_rigType;
+    uniform int u_layerMode;
     uniform float u_blink;
     uniform float u_happy;
     uniform float u_alpha;
@@ -476,6 +497,10 @@
         vec2 px = v_uv * 512.0;
 
         if (u_mode == 4) {
+          if (u_layerMode == 2 || u_layerMode == 3) {
+            outColor = texture(u_texBase, v_uv) * u_alpha;
+            return;
+          }
           // Precision High Back-Lift: crisp spinning @_@ spirals + wavy mouth tremor + dizzy blush
           vec2 spL = vec2(166.5, 219.5), radL = vec2(15.6, 16.4);
           vec2 spR = vec2(237.5, 198.0), radR = vec2(16.4, 17.0);

@@ -62,6 +62,7 @@
     scale: gl.getUniformLocation(program, 'u_scale'),
     mode: gl.getUniformLocation(program, 'u_mode'),
     rigType: gl.getUniformLocation(program, 'u_rigType'),
+    layerMode: gl.getUniformLocation(program, 'u_layerMode'),
     time: gl.getUniformLocation(program, 'u_time'),
     breath: gl.getUniformLocation(program, 'u_breath'),
     bodyScaleX: gl.getUniformLocation(program, 'u_bodyScaleX'),
@@ -337,6 +338,9 @@
       'happy',
       'dangling',
       'danglingHigh',
+      'danglingHighBody',
+      'danglingHighArmL',
+      'danglingHighArmR',
       'falling',
       'sitting',
       'sittingBlink',
@@ -386,6 +390,9 @@
     nextTex.happy = prepared.happy ? uploadTexture(prepared.happy) : nextTex.idle;
     nextTex.dangling = prepared.dangling ? uploadTexture(prepared.dangling) : nextTex.idle;
     nextTex.danglingHigh = prepared.danglingHigh ? uploadTexture(prepared.danglingHigh) : nextTex.dangling;
+    nextTex.danglingHighBody = prepared.danglingHighBody ? uploadTexture(prepared.danglingHighBody) : null;
+    nextTex.danglingHighArmL = prepared.danglingHighArmL ? uploadTexture(prepared.danglingHighArmL) : null;
+    nextTex.danglingHighArmR = prepared.danglingHighArmR ? uploadTexture(prepared.danglingHighArmR) : null;
     nextTex.falling = prepared.falling ? uploadTexture(prepared.falling) : nextTex.dangling;
     nextTex.sitting = prepared.sitting ? uploadTexture(prepared.sitting) : nextTex.idle;
     nextTex.sittingBlink = prepared.sittingBlink ? uploadTexture(prepared.sittingBlink) : nextTex.sitting;
@@ -2030,6 +2037,7 @@
     gl.uniform2f(uniforms.resolution, viewW, viewH);
     gl.uniform1f(uniforms.scale, s);
     gl.uniform1i(uniforms.rigType, activeChar.rigType);
+    gl.uniform1i(uniforms.layerMode, 0);
     if (activeChar.eyes) {
       gl.uniform2f(uniforms.eyeL, activeChar.eyes.leftX, activeChar.eyes.leftY);
       gl.uniform2f(uniforms.eyeR, activeChar.eyes.rightX, activeChar.eyes.rightY);
@@ -2069,13 +2077,21 @@
       // Single 100% opaque crisp render — ZERO double-exposure ghosts, ZERO head teleport!
       const dScaleY = clamp(1.0 + pet.dangleSquash, 0.82, 1.18);
       const dScaleX = clamp(1.0 / Math.sqrt(dScaleY), 0.86, 1.18);
-      const tex = pet.isHighLift ? textures.danglingHigh : textures.dangling;
+      const useLayeredHigh = Boolean(
+        pet.isHighLift &&
+        textures.danglingHighBody &&
+        (textures.danglingHighArmL || textures.danglingHighArmR)
+      );
+      const tex = pet.isHighLift
+        ? (useLayeredHigh ? textures.danglingHighBody : textures.danglingHigh)
+        : textures.dangling;
       const mode = pet.isHighLift ? 4 : 1;
 
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(uniforms.texBase, 0);
       gl.uniform1i(uniforms.mode, mode);
+      gl.uniform1i(uniforms.layerMode, useLayeredHigh ? 1 : 0);
       gl.uniform2f(uniforms.anchor, pet.pinchX + pet.poseSlideX, pet.pinchY + pet.poseSlideY);
       gl.uniform1f(uniforms.dangleAngle, pet.dangleAngle);
       gl.uniform1f(uniforms.whipBend, pet.whipBend);
@@ -2092,6 +2108,20 @@
       gl.uniform1f(uniforms.patBlush, liftFluster);
       gl.uniform1f(uniforms.alpha, 1.0);
       gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+
+      if (useLayeredHigh) {
+        if (textures.danglingHighArmL) {
+          gl.bindTexture(gl.TEXTURE_2D, textures.danglingHighArmL);
+          gl.uniform1i(uniforms.layerMode, 2);
+          gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+        if (textures.danglingHighArmR) {
+          gl.bindTexture(gl.TEXTURE_2D, textures.danglingHighArmR);
+          gl.uniform1i(uniforms.layerMode, 3);
+          gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+        }
+        gl.uniform1i(uniforms.layerMode, 0);
+      }
     } else if (isFalling) {
       // Dedicated mid-air free-falling parachute pose (mode=5): upward-blown hair, coat-tails & flailing limbs!
       const speedStretch = clamp(Math.max(0, pet.vy) / 5200, 0, 0.05);

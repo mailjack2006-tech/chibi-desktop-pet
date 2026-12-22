@@ -90,6 +90,9 @@ function buildPackFromDir(id, dirPath, defaultName) {
   const sittingHappyPath = pick('sitting_happy.png');
   const danglingPath = pick('dangling.png');
   const danglingHighPath = pick('dangling_high.png');
+  const danglingHighBodyPath = pick('dangling_high_body.png');
+  const danglingHighArmLPath = pick('dangling_high_arm_l.png');
+  const danglingHighArmRPath = pick('dangling_high_arm_r.png');
   const fallingPath = pick('falling.png');
   const trayPath = pick('tray_icon.png');
 
@@ -160,6 +163,9 @@ function buildPackFromDir(id, dirPath, defaultName) {
       sittingHappy: toUrl(sittingHappyPath),
       dangling: toUrl(danglingPath),
       danglingHigh: toUrl(danglingHighPath),
+      danglingHighBody: toUrl(danglingHighBodyPath),
+      danglingHighArmL: toUrl(danglingHighArmLPath),
+      danglingHighArmR: toUrl(danglingHighArmRPath),
       falling: toUrl(fallingPath),
     },
     capabilities: {
@@ -168,6 +174,7 @@ function buildPackFromDir(id, dirPath, defaultName) {
       sitting: Boolean(sittingPath),
       dangling: Boolean(danglingPath),
       danglingHigh: Boolean(danglingHighPath),
+      danglingHighLayered: Boolean(danglingHighBodyPath && (danglingHighArmLPath || danglingHighArmRPath)),
       falling: Boolean(fallingPath),
       eyeTracking: rigProfile === 'precision_9pose' || Boolean(eyes),
       cheekPinch: Boolean(cheeks),

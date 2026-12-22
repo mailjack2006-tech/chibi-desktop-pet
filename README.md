@@ -30,6 +30,7 @@
 1. **WebGL2 動態物理引擎與視覺化工作台**
    - 支援 1～9 張透明去背 PNG；工作台支援 2× 臉部縮放點選眼珠／臉頰／基準線、即時轉眼測試與一鍵打包 `.chibipack`。
    - 支援待機降幀（30fps / 60fps）、全螢幕遊戲與影片自動隱藏停渲染、多螢幕停靠與滑鼠穿透鎖定。
+   - 支援 GitHub Releases **一鍵同步更新**（右鍵選單或控制中心內建檢查更新，下載輕量程式碼補丁並以 SHA-256 校驗套用，完整保留使用者角色包與設定）。
 2. **一鍵拖放 `.chibipack` 安裝與自訂 `dialogues.json` 劇本**
    - 純 Node 內建 `zlib` 零依賴 ZIP 打包與安全解壓（內建抗 Zip-Slip 驗證與 50 MB 上限）。
    - 每個角色可獨立在控制中心編輯整點提醒、摸頭反應、捏臉反抗、問候語與節日彩蛋台詞。
@@ -46,11 +47,18 @@
 
 ## 快速開始 / Quick Start
 
+### 方式一：Windows 免安裝直接下載（推薦・免裝 Node.js）
+1. 前往本頁右側 **[Releases（最新版本下載）](https://github.com/mailjack2006-tech/chibi-desktop-pet/releases/latest)**，下載 `ChibiDesktopPet_v*_Windows_Portable.zip`。
+2. 右鍵「解壓縮全部」到任意資料夾後，直接雙擊 **`Chibi桌寵.exe`** 即可啟動（**無需安裝 Node.js、無黑視窗**）。
+3. 首次啟動會自動開啟「**Chibi 控制中心 → 角色與互動**」，直接拖入 `.chibipack` 或點「開啟工作台」匯入透明 PNG 即可啟用桌寵。
+4. 日後有新版發佈時，只需右鍵桌寵（或於控制中心「系統與捷徑」）點擊「檢查更新」，即可自動下載數百 KB 的程式補丁並一鍵重啟同步。
+
+### 方式二：開發者從原始碼啟動（Windows + macOS）
 - **環境需求**：Windows 10/11 或 macOS 13+，已安裝 [Node.js](https://nodejs.org/) 18+
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/mailjack2006-tech/chibi-desktop-pet.git
+cd chibi-desktop-pet
 npm install
 npm start
 ```
@@ -89,7 +97,8 @@ npm start
 │   ├── main/
 │   │   ├── chibipack.js          # 零依賴純 JS ZIP .chibipack 打包／安裝與 dialogues.json 讀寫
 │   │   ├── lyrics.js             # 免費 LRCLIB 同步歌詞查詢與解析
-│   │   └── plugins_loader.js     # plugins/ 動態掃描、設定與沙盒結構化輸出
+│   │   ├── plugins_loader.js     # plugins/ 動態掃描、設定與沙盒結構化輸出
+│   │   └── updater.js            # GitHub Releases 輕量補丁檢查、SHA-256 校驗與自動還原更新器
 │   └── renderer/
 │       ├── shaders.js            # WebGL2 ES 3.00 動態變形著色器
 │       ├── audio_fx.js           # WebAudio 零素材微音效合成器

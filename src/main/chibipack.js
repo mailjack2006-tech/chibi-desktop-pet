@@ -15,6 +15,9 @@ const ALLOWED_PACK_FILES = new Set([
   'sitting_happy.png',
   'dangling.png',
   'dangling_high.png',
+  'dangling_high_body.png',
+  'dangling_high_arm_l.png',
+  'dangling_high_arm_r.png',
   'falling.png',
   'tray_icon.png',
   'character.json',
@@ -106,11 +109,16 @@ function createZipBuffer(entries) {
   return Buffer.concat([...localParts, centralBuf, eocd]);
 }
 
-// Parse standard ZIP buffer (supports STORE=0 & DEFLATE=8)
-function parseZipBuffer(buf) {
+// Parse standard ZIP buffer (supports STORE=0 & DEFLATE=8, with CRC-32 & ZIP-bomb guards)
+function parseZipBuffer(buf, opts = {}) {
   if (!Buffer.isBuffer(buf) || buf.length < 22) {
-    throw new Error('無效的 .chibipack 壓縮檔');
+    throw new Error('無效的壓縮檔');
   }
+  const maxEntries = Math.max(1, Number(opts.maxEntries) || 128);
+  const maxBytes = Math.max(1024, Number(opts.maxBytes) || MAX_PACK_BYTES);
+  const preservePath = Boolean(opts.preservePath);
+  const filterPath = typeof opts.filterPath === 'function' ? opts.filterPath : null;
+
   // Find End of Central Directory (EOCD)
   let eocdPos = -1;
   const searchStart = Math.max(0, buf.length - 65557);
@@ -124,8 +132,8 @@ function parseZipBuffer(buf) {
 
   const totalEntries = buf.readUInt16LE(eocdPos + 10);
   const cdOffset = buf.readUInt32LE(eocdPos + 16);
-  if (totalEntries === 0 || totalEntries > 128) {
-    throw new Error('角色包內檔案數量異常');
+  if (totalEntries === 0 || totalEntries > maxEntries || cdOffset >= eocdPos) {
+    throw new Error('壓縮檔內檔案數量或目錄位置異常');
   }
 
   const files = new Map();
@@ -134,9 +142,10 @@ function parseZipBuffer(buf) {
 
   for (let i = 0; i < totalEntries; i++) {
     if (pos + 46 > buf.length || buf.readUInt32LE(pos) !== 0x02014b50) {
-      throw new Error('角色包目錄損毀');
+      throw new Error('壓縮檔目錄損毀');
     }
     const method = buf.readUInt16LE(pos + 10);
+    const expectedCrc = buf.readUInt32LE(pos + 16);
     const compSize = buf.readUInt32LE(pos + 20);
     const uncompSize = buf.readUInt32LE(pos + 24);
     const nameLen = buf.readUInt16LE(pos + 28);
@@ -144,35 +153,58 @@ function parseZipBuffer(buf) {
     const commentLen = buf.readUInt16LE(pos + 32);
     const localOffset = buf.readUInt32LE(pos + 42);
 
-    const rawName = buf.slice(pos + 46, pos + 46 + nameLen).toString('utf8').replace(/\\/g, '/');
+    if (pos + 46 + nameLen > buf.length) {
+      throw new Error('壓縮檔檔名表截斷');
+    }
+    const rawName = buf
+      .slice(pos + 46, pos + 46 + nameLen)
+      .toString('utf8')
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '');
     pos += 46 + nameLen + extraLen + commentLen;
 
-    if (rawName.endsWith('/') || rawName.includes('..') || rawName.startsWith('/')) continue;
-    const baseName = path.posix.basename(rawName).toLowerCase();
-    if (!ALLOWED_PACK_FILES.has(baseName)) continue;
-
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > MAX_PACK_BYTES) {
-      throw new Error('角色包解壓容量超過 50 MB 上限');
+    if (!rawName || rawName.endsWith('/') || rawName.includes('..') || rawName.includes('\0') || rawName.startsWith('/') || /^[a-zA-Z]:/.test(rawName)) {
+      continue;
     }
 
+    const entryKey = preservePath ? rawName : path.posix.basename(rawName).toLowerCase();
+    if (filterPath) {
+      if (!filterPath(entryKey)) continue;
+    } else if (!ALLOWED_PACK_FILES.has(entryKey)) {
+      continue;
+    }
+
+    if (uncompSize > maxBytes || totalUncompressed + uncompSize > maxBytes) {
+      throw new Error(`壓縮檔解壓容量超過 ${Math.round(maxBytes / 1048576)} MB 上限`);
+    }
+    totalUncompressed += uncompSize;
+
     if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== 0x04034b50) {
-      throw new Error(`檔案標頭異常：${baseName}`);
+      throw new Error(`檔案標頭異常：${entryKey}`);
     }
     const lNameLen = buf.readUInt16LE(localOffset + 26);
     const lExtraLen = buf.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    if (dataStart < 0 || dataStart + compSize > buf.length) {
+      throw new Error(`檔案資料截斷：${entryKey}`);
+    }
     const compBuf = buf.slice(dataStart, dataStart + compSize);
 
     let data;
     if (method === 0) {
       data = Buffer.from(compBuf);
     } else if (method === 8) {
-      data = zlib.inflateRawSync(compBuf);
+      data = zlib.inflateRawSync(compBuf, { maxOutputLength: maxBytes });
     } else {
       throw new Error(`不支援的壓縮格式 (method=${method})`);
     }
-    files.set(baseName, data);
+    if (data.length !== uncompSize) {
+      throw new Error(`解壓大小不一致：${entryKey}`);
+    }
+    if (crc32(data) !== expectedCrc) {
+      throw new Error(`檔案校驗失敗 (CRC-32)：${entryKey}`);
+    }
+    files.set(entryKey, data);
   }
   return files;
 }

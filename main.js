@@ -14,6 +14,7 @@ const {
   saveDialoguesToDir,
 } = require('./src/main/chibipack');
 const { PluginManager } = require('./src/main/plugins_loader');
+const { createUpdater, isAllowedGithubUrl } = require('./src/main/updater');
 const {
   ALLOWLISTED_APPS,
   formatDurationZh,
@@ -44,6 +45,9 @@ const charThumbCache = new Map();
 let aiService = null;
 const pluginManager = new PluginManager(PORTABLE_ROOT, __dirname);
 const lyricsFetcher = createLyricsFetcher(net);
+let appUpdater = null;
+let updateCheckTimer = null;
+let updateInitialTimer = null;
 let lastMusicBrief = '';
 const activeReminders = []; // [{ id, message, fireAt, timer }]
 const pendingConfirmations = new Map(); // id -> { kind, title, detail, target, appKey, expiresAt }
@@ -69,6 +73,7 @@ const petState = {
   todos: [], // Persisted quick todo items [{ id, text, done }]
   enabledPlugins: {}, // { [pluginId]: boolean } (opt-in, default OFF -> 0 idle RAM)
   pluginConfigs: {}, // { [pluginId]: { ...fields } }
+  autoCheckUpdates: true, // Quiet background check on GitHub Releases
   clickThroughLock: false, // Ephemeral pass-through lock
   isHidden: false, // Ephemeral manual hide
 };
@@ -298,6 +303,7 @@ function loadSettings() {
       if (raw.pluginConfigs && typeof raw.pluginConfigs === 'object') {
         petState.pluginConfigs = raw.pluginConfigs;
       }
+      if (typeof raw.autoCheckUpdates === 'boolean') petState.autoCheckUpdates = raw.autoCheckUpdates;
     }
   } catch (err) {
     console.warn('[ChibiPet] Failed to load settings.json, using defaults:', err.message);
@@ -400,6 +406,7 @@ function buildSettingsPayload() {
       todos: petState.todos,
       enabledPlugins: petState.enabledPlugins,
       pluginConfigs: petState.pluginConfigs,
+      autoCheckUpdates: petState.autoCheckUpdates,
     },
     null,
     2
@@ -1515,10 +1522,12 @@ function buildControlCenterPayload() {
       ecoIdleFps: petState.ecoIdleFps,
       clickThroughLock: petState.clickThroughLock,
       isHidden: petState.isHidden,
+      autoCheckUpdates: petState.autoCheckUpdates,
       pomodoroActive: pomodoroState.active,
       pomodoroPaused: pomodoroState.paused,
       canSit: Boolean(activePack && activePack.capabilities && activePack.capabilities.sitting),
     },
+    updateState: appUpdater ? appUpdater.getState() : null,
     displays: displays.map((d, idx) => ({
       index: idx,
       label: `螢幕 ${idx + 1}${d.id === primaryId ? '（主螢幕）' : '（副螢幕）'} ${d.bounds.width}×${d.bounds.height}`,
@@ -2099,6 +2108,104 @@ function sendPomodoroCmd(action, minutes) {
   }
 }
 
+function sendPetToast(msg) {
+  if (msg && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('pet:toast', String(msg));
+  }
+}
+
+function initUpdater() {
+  appUpdater = createUpdater({
+    appDir: __dirname,
+    portableRoot: PORTABLE_ROOT,
+    netFetch: (url, init) => net.fetch(url, init),
+    onStateChange: (st) => {
+      refreshTrayMenu();
+      if (controlCenterWindow && !controlCenterWindow.isDestroyed()) {
+        controlCenterWindow.webContents.send('control:update-state', st);
+      }
+    },
+  });
+}
+
+async function triggerManualUpdateCheck() {
+  if (!appUpdater) return;
+  const st = await appUpdater.checkForUpdates({ silent: false });
+  const ccOpen = Boolean(controlCenterWindow && !controlCenterWindow.isDestroyed() && controlCenterWindow.isVisible());
+  if (st.status === 'available') {
+    openControlCenter('system');
+    sendPetToast(`發現新版本 v${st.latestVersion}，可在控制中心一鍵更新`);
+  } else if (st.status === 'up-to-date') {
+    sendPetToast(`目前已是最新版本 (v${st.currentVersion})`);
+    if (!ccOpen && petState.isHidden) {
+      dialog.showMessageBox({
+        type: 'info',
+        title: 'Chibi 檢查更新',
+        message: `目前已是最新版本 (v${st.currentVersion})`,
+      }).catch(() => {});
+    }
+  } else if (st.status === 'error') {
+    sendPetToast(st.error || '檢查更新失敗，請稍後再試');
+    if (!ccOpen && petState.isHidden) {
+      dialog.showMessageBox({
+        type: 'warning',
+        title: 'Chibi 檢查更新',
+        message: st.error || '無法連線至 GitHub，請稍後再試',
+      }).catch(() => {});
+    }
+  }
+}
+
+function relaunchUpdatedApp() {
+  isQuitting = true;
+  stopBackgroundTimers();
+  if (updateInitialTimer) {
+    clearTimeout(updateInitialTimer);
+    updateInitialTimer = null;
+  }
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
+  globalShortcut.unregisterAll();
+  destroyTray();
+  saveSettings(true);
+  const reopenSettings = Boolean(controlCenterWindow && !controlCenterWindow.isDestroyed());
+  const args = process.argv.slice(1).filter((a) => String(a).toLowerCase() !== '--settings');
+  if (reopenSettings) args.push('--settings');
+  try {
+    app.releaseSingleInstanceLock();
+  } catch (_) {}
+  app.relaunch({ args });
+  app.exit(0);
+}
+
+function buildUpdateMenuItem() {
+  const st = appUpdater ? appUpdater.getState() : { status: 'idle', currentVersion: '2.0.0' };
+  if (st.status === 'ready-restart') {
+    return {
+      label: `立即重啟完成更新 (v${st.latestVersion})`,
+      click: () => relaunchUpdatedApp(),
+    };
+  }
+  if (st.status === 'available') {
+    return {
+      label: `發現新版 v${st.latestVersion}（點擊同步更新）`,
+      click: () => openControlCenter('system'),
+    };
+  }
+  if (st.status === 'checking') {
+    return { label: '正在檢查更新…', enabled: false };
+  }
+  if (st.status === 'downloading') {
+    return { label: '正在下載並套用更新…', enabled: false };
+  }
+  return {
+    label: `檢查更新（v${st.currentVersion}）`,
+    click: () => triggerManualUpdateCheck(),
+  };
+}
+
 function buildContextMenu() {
   if (characterPacks.length === 0) {
     characterPacks = scanCharacterPacks(PORTABLE_ROOT);
@@ -2173,6 +2280,7 @@ function buildContextMenu() {
       label: '開啟控制中心…',
       click: () => openControlCenter('appearance'),
     },
+    buildUpdateMenuItem(),
     {
       label: '鎖定穿透',
       accelerator: 'CommandOrControl+Alt+L',
@@ -2907,6 +3015,7 @@ ipcMain.handle('control:update-state', (event, patch) => {
     if (!petState.fullscreenAutoHide) handleFullscreenEvent(false);
   }
   if (typeof patch.ecoIdleFps === 'boolean') petState.ecoIdleFps = patch.ecoIdleFps;
+  if (typeof patch.autoCheckUpdates === 'boolean') petState.autoCheckUpdates = patch.autoCheckUpdates;
   if (typeof patch.autoLaunch === 'boolean') setAutoLaunch(patch.autoLaunch);
   if (typeof patch.clickThroughLock === 'boolean') setClickThroughLock(patch.clickThroughLock);
   if (typeof patch.isHidden === 'boolean') setPetHidden(patch.isHidden);
@@ -3121,6 +3230,33 @@ ipcMain.on('control:win-action', (event, act) => {
   else if (act === 'close') controlCenterWindow.close();
 });
 
+// === Auto-Updater IPC ===
+ipcMain.handle('control:check-updates', async (event) => {
+  if (!isFromWin(event, controlCenterWindow)) return null;
+  if (!appUpdater) return null;
+  return appUpdater.checkForUpdates({ silent: false });
+});
+
+ipcMain.handle('control:install-update', async (event) => {
+  if (!isFromWin(event, controlCenterWindow)) return { ok: false, error: '未授權來源' };
+  if (!appUpdater) return { ok: false, error: '更新模組尚未初始化' };
+  return appUpdater.installUpdate();
+});
+
+ipcMain.handle('control:relaunch-app', (event) => {
+  if (!isFromWin(event, controlCenterWindow)) return false;
+  relaunchUpdatedApp();
+  return true;
+});
+
+ipcMain.handle('control:open-release-page', async (event) => {
+  if (!isFromWin(event, controlCenterWindow)) return false;
+  const st = appUpdater ? appUpdater.getState() : null;
+  const url = (st && isAllowedGithubUrl(st.releaseUrl) && st.releaseUrl) || 'https://github.com/mailjack2006-tech/chibi-desktop-pet/releases';
+  await shell.openExternal(url);
+  return true;
+});
+
 ipcMain.handle('pet:get-init', (event) => {
   if (!isFromWin(event, mainWindow)) return null;
   const bounds = getOverlayBounds();
@@ -3156,6 +3292,7 @@ ipcMain.handle('pet:get-init', (event) => {
 
 app.whenReady().then(() => {
   loadSettings();
+  initUpdater();
   aiService = new AiService(PORTABLE_ROOT);
   pluginManager.scan();
   syncPluginRefreshTimer();
@@ -3179,6 +3316,17 @@ app.whenReady().then(() => {
   } else if (characterPacks.length === 0) {
     setTimeout(() => openControlCenter('characters'), 320);
   }
+
+  const runQuietUpdateCheck = async () => {
+    if (!petState.autoCheckUpdates || !appUpdater || isQuitting) return;
+    const st = await appUpdater.checkForUpdates({ silent: true });
+    if (st && st.status === 'available') {
+      sendPetToast(`發現新版本 v${st.latestVersion}，右鍵選單或控制中心可一鍵更新`);
+    }
+  };
+  updateInitialTimer = setTimeout(runQuietUpdateCheck, 6500);
+  updateCheckTimer = setInterval(runQuietUpdateCheck, 12 * 60 * 60 * 1000);
+  if (updateCheckTimer.unref) updateCheckTimer.unref();
 
   screen.on('display-metrics-changed', () => {
     syncOverlayBounds();
@@ -3206,6 +3354,14 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => {
   isQuitting = true;
+  if (updateInitialTimer) {
+    clearTimeout(updateInitialTimer);
+    updateInitialTimer = null;
+  }
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
   globalShortcut.unregisterAll();
   stopBackgroundTimers();
   cancelAllReminders();

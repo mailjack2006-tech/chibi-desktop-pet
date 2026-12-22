@@ -9,6 +9,8 @@ runtime/
 *.lnk
 *.log
 *.tmp
+*.upd_tmp
+.update_backup/
 
 # Personal user configuration & encrypted API keys (NEVER commit!)
 settings.json

@@ -1,6 +1,6 @@
 {
   "name": "chibi-desktop-pet-engine",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "description": "Open-source WebGL2 Live2D-style Windows desktop pet engine with visual character rig studio, smart widgets, screen snip OCR/translation, and BYOK AI assistant (zero third-party character art bundled).",
   "main": "main.js",
   "license": "MIT",

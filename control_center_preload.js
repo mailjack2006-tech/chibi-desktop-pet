@@ -30,6 +30,13 @@ contextBridge.exposeInMainWorld('controlAPI', {
   listModels: (draftCfg) => ipcRenderer.invoke('chat:list-models', draftCfg),
   readClipboard: () => ipcRenderer.invoke('chat:read-clipboard'),
 
+  // Auto-updater (GitHub Releases patch check & apply)
+  checkForUpdates: () => ipcRenderer.invoke('control:check-updates'),
+  installUpdate: () => ipcRenderer.invoke('control:install-update'),
+  relaunchApp: () => ipcRenderer.invoke('control:relaunch-app'),
+  openReleasePage: () => ipcRenderer.invoke('control:open-release-page'),
+
   onStateSync: (cb) => ipcRenderer.on('control:state-sync', (_e, data) => cb(data)),
   onSetTab: (cb) => ipcRenderer.on('control:set-tab', (_e, tab) => cb(tab)),
+  onUpdateState: (cb) => ipcRenderer.on('control:update-state', (_e, st) => cb(st)),
 });

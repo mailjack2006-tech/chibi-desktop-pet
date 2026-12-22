@@ -66,6 +66,17 @@
   const swAutolaunch = document.getElementById('sw-autolaunch');
   const swLock = document.getElementById('sw-lock');
   const swHidden = document.getElementById('sw-hidden');
+  const swAutoUpdate = document.getElementById('sw-auto-update');
+  const navSystemBtn = navItems.find((b) => b.dataset.tab === 'system');
+  const updateCard = document.getElementById('update-card');
+  const updTitle = document.getElementById('upd-title');
+  const updPill = document.getElementById('upd-pill');
+  const updSub = document.getElementById('upd-sub');
+  const updNotes = document.getElementById('upd-notes');
+  const updMeta = document.getElementById('upd-meta');
+  const btnUpdCheck = document.getElementById('btn-upd-check');
+  const btnUpdAction = document.getElementById('btn-upd-action');
+  const btnUpdRelease = document.getElementById('btn-upd-release');
 
   const petStatusDot = document.getElementById('pet-status-dot');
   const petStatusText = document.getElementById('pet-status-text');
@@ -519,6 +530,8 @@
     swAutolaunch.checked = Boolean(s.autoLaunch);
     swLock.checked = Boolean(s.clickThroughLock);
     swHidden.checked = Boolean(s.isHidden);
+    if (swAutoUpdate) swAutoUpdate.checked = s.autoCheckUpdates !== false;
+    if (data.updateState) renderUpdateState(data.updateState);
 
     // Sidebar status badge
     petStatusDot.className = 'status-dot';
@@ -629,9 +642,124 @@
   swSedentary.addEventListener('change', () => patchState({ sedentaryEnabled: swSedentary.checked }));
   swFsHide.addEventListener('change', () => patchState({ fullscreenAutoHide: swFsHide.checked }));
   swEcoFps.addEventListener('change', () => patchState({ ecoIdleFps: swEcoFps.checked }));
+  function renderUpdateState(u) {
+    if (!u || !updateCard) return;
+    const curVer = u.currentVersion || '2.0.0';
+    updTitle.textContent = `軟體同步更新（v${curVer}）`;
+    const isAvail = u.status === 'available';
+    const isReady = u.status === 'ready-restart';
+    const hasBadge = isAvail || isReady;
+
+    updateCard.classList.toggle('is-available', hasBadge);
+    if (navSystemBtn) navSystemBtn.classList.toggle('has-badge', hasBadge);
+
+    updPill.className = 'update-pill';
+    btnUpdCheck.disabled = u.status === 'checking' || u.status === 'downloading';
+    btnUpdAction.disabled = u.status === 'downloading';
+
+    if (u.status === 'checking') {
+      updPill.textContent = '檢查中…';
+      updSub.textContent = '正在連線 GitHub Releases 確認最新版本…';
+      btnUpdAction.style.display = 'none';
+    } else if (u.status === 'downloading') {
+      updPill.textContent = '同步中…';
+      updSub.textContent = '正在下載輕量程式碼補丁並校驗完整性，請稍候…';
+      btnUpdAction.style.display = 'none';
+    } else if (isReady) {
+      updPill.classList.add('is-new');
+      updPill.textContent = `v${u.latestVersion} 已就緒`;
+      updSub.textContent = '更新檔案已套用並完成完整性校驗（角色與設定均已保留），重啟後立即生效。';
+      btnUpdAction.textContent = '立即重啟套用';
+      btnUpdAction.dataset.mode = 'relaunch';
+      btnUpdAction.style.display = 'inline-flex';
+    } else if (isAvail) {
+      updPill.classList.add('is-new');
+      updPill.textContent = `發現新版 v${u.latestVersion}`;
+      if (u.requiresFullDownload) {
+        updSub.textContent = '此版本包含底層執行環境升級，請前往發佈頁面下載完整新版壓縮包。';
+        btnUpdAction.textContent = '前往下載新版';
+        btnUpdAction.dataset.mode = 'open-release';
+      } else {
+        const kb = u.patchSizeBytes ? `${Math.max(1, Math.round(u.patchSizeBytes / 1024))} KB` : '輕量補丁';
+        updSub.textContent = `可直接一鍵同步（${kb}），完全保留您的角色包、API Key 與設定。`;
+        btnUpdAction.textContent = '一鍵更新';
+        btnUpdAction.dataset.mode = 'install';
+      }
+      btnUpdAction.style.display = 'inline-flex';
+    } else if (u.status === 'up-to-date') {
+      updPill.classList.add('is-ok');
+      updPill.textContent = '已是最新';
+      updSub.textContent = `目前執行的是最新版本 v${curVer}。`;
+      btnUpdAction.style.display = 'none';
+    } else if (u.status === 'error') {
+      updPill.classList.add('is-err');
+      updPill.textContent = '檢查失敗';
+      updSub.textContent = u.error || '無法連線至 GitHub，請稍後再試。';
+      btnUpdAction.style.display = 'none';
+    } else {
+      updPill.textContent = '尚未檢查';
+      updSub.textContent = '連接 GitHub Releases 自動同步新版程式，完整保留您的角色包、API Key 與設定。';
+      btnUpdAction.style.display = 'none';
+    }
+
+    const showNotes = Boolean((isAvail || isReady) && u.releaseNotes);
+    updNotes.classList.toggle('is-visible', showNotes);
+    updNotes.textContent = showNotes ? u.releaseNotes : '';
+
+    if (u.lastCheckedAt) {
+      const t = new Date(u.lastCheckedAt);
+      const hh = String(t.getHours()).padStart(2, '0');
+      const mm = String(t.getMinutes()).padStart(2, '0');
+      updMeta.textContent = `上次檢查：${hh}:${mm}`;
+    } else {
+      updMeta.textContent = '來源：GitHub Releases';
+    }
+  }
+
   swAutolaunch.addEventListener('change', () => patchState({ autoLaunch: swAutolaunch.checked }));
   swLock.addEventListener('change', () => patchState({ clickThroughLock: swLock.checked }));
   swHidden.addEventListener('change', () => patchState({ isHidden: swHidden.checked }));
+  if (swAutoUpdate) {
+    swAutoUpdate.addEventListener('change', () => patchState({ autoCheckUpdates: swAutoUpdate.checked }));
+  }
+
+  if (btnUpdCheck) {
+    btnUpdCheck.addEventListener('click', async () => {
+      if (!api || !api.checkForUpdates) return;
+      const st = await api.checkForUpdates();
+      if (st) renderUpdateState(st);
+      if (st && st.status === 'up-to-date') showToast(`目前已是最新版本 v${st.currentVersion}`);
+      else if (st && st.status === 'available') showToast(`發現新版 v${st.latestVersion}`);
+      else if (st && st.status === 'error') showToast(st.error || '檢查更新失敗');
+    });
+  }
+
+  if (btnUpdAction) {
+    btnUpdAction.addEventListener('click', async () => {
+      if (!api) return;
+      const mode = btnUpdAction.dataset.mode;
+      if (mode === 'relaunch' && api.relaunchApp) {
+        await api.relaunchApp();
+        return;
+      }
+      if (mode === 'open-release' && api.openReleasePage) {
+        await api.openReleasePage();
+        return;
+      }
+      if (mode === 'install' && api.installUpdate) {
+        const res = await api.installUpdate();
+        if (res && res.state) renderUpdateState(res.state);
+        if (res && res.ok) showToast(`已同步 v${res.version}，點擊「立即重啟套用」即可生效`);
+        else if (res && res.error) showToast(res.error);
+      }
+    });
+  }
+
+  if (btnUpdRelease) {
+    btnUpdRelease.addEventListener('click', () => {
+      if (api && api.openReleasePage) api.openReleasePage();
+    });
+  }
 
   // Pomodoro quick toggle
   btnPomoToggle.addEventListener('click', async () => {
@@ -869,6 +997,7 @@
   if (api) {
     api.onStateSync((data) => applyState(data, !aiDirty));
     api.onSetTab((tab) => setTab(tab));
+    if (api.onUpdateState) api.onUpdateState((st) => renderUpdateState(st));
     api.getAll().then((data) => applyState(data, true)).catch(() => {});
   }
 
