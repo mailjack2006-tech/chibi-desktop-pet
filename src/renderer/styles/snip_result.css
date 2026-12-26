@@ -1,0 +1,317 @@
+/* Styles for snip_result.html (extracted from the former inline <style> block). */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root,
+html[data-theme="ios-light"] {
+  --bg: #FFFFFF;
+  --surface-soft: #F3F5F8;
+  --surface-hover: rgba(17, 24, 39, 0.05);
+  --border: #E5E7EB;
+  --border-strong: #D1D5DB;
+  --ink: #111827;
+  --ink-2: #4B5563;
+  --ink-muted: #7B8494;
+  --accent: #2563EB;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+  --accent-ink: #1D4ED8;
+  --accent-on: #FFFFFF;
+  --ok: #16A34A;
+  --scroll: rgba(17, 24, 39, 0.14);
+  --win-shadow: 0 10px 26px rgba(15, 23, 42, 0.15), 0 2px 6px rgba(15, 23, 42, 0.07);
+}
+
+html[data-theme="ios-dark"] {
+  --bg: #16171C;
+  --surface-soft: #1F212B;
+  --surface-hover: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --ink: #F3F4F6;
+  --ink-2: #B4B9C6;
+  --ink-muted: #848B9D;
+  --accent: #6366F1;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-ink: #A5B4FC;
+  --accent-on: #FFFFFF;
+  --ok: #4ADE80;
+  --scroll: rgba(255, 255, 255, 0.16);
+  --win-shadow: 0 12px 30px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.30);
+}
+
+html[data-theme="warm-editorial"] {
+  --bg: #FAF9F6;
+  --surface-soft: #F1EEE7;
+  --surface-hover: rgba(31, 30, 28, 0.05);
+  --border: #E5E1D8;
+  --border-strong: #D3CEC2;
+  --ink: #1F1E1C;
+  --ink-2: #5B564E;
+  --ink-muted: #867F74;
+  --accent: #D96B4F;
+  --accent-soft: rgba(217, 107, 79, 0.11);
+  --accent-ink: #B84F35;
+  --accent-on: #FFFFFF;
+  --ok: #2F7D57;
+  --scroll: rgba(31, 30, 28, 0.16);
+  --win-shadow: 0 10px 26px rgba(31, 30, 28, 0.14), 0 2px 6px rgba(31, 30, 28, 0.06);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+body {
+  padding: 10px;
+}
+
+.card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--win-shadow);
+}
+
+/* Integrated Seamless Draggable Header */
+.head {
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0 10px 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+
+.head-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.lang-select {
+  --chibi-select-bg: var(--surface-soft);
+  --chibi-select-border: var(--border);
+  --chibi-select-popover-bg: var(--bg);
+  --chibi-select-fade-w: 22px;
+  --chibi-select-icon-size: 5px;
+  --chibi-select-icon-right: 8px;
+  --chibi-select-option-pad: 5px 8px;
+  --chibi-select-option-radius: 6px;
+  --chibi-select-option-size: 12px;
+  --chibi-select-checkmark-size: 10px;
+  --chibi-select-max-h: 180px;
+  --chibi-select-gap: 4px;
+  height: 24px;
+  min-width: 60px;
+  max-width: 82px;
+  padding: 0 22px 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.lang-select:hover:not(:disabled):not(:focus):not(:open) {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.icon-btn:focus-visible,
+.btn-copy:focus-visible,
+.btn-ai:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Seamless Split Reading Area */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.body::-webkit-scrollbar { width: 4px; }
+.body::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 99px; }
+
+.src-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.thumb {
+  width: 72px;
+  height: 42px;
+  padding: 2px;
+  border-radius: 6px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  flex-shrink: 0;
+  display: none;
+}
+
+.thumb.is-visible {
+  display: block;
+}
+
+.src-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.52;
+  color: var(--ink-muted);
+  max-height: 62px;
+  overflow-y: auto;
+  word-break: break-word;
+  user-select: text;
+}
+
+.src-text.is-error {
+  color: var(--ink);
+  max-height: 112px;
+}
+
+.rule {
+  height: 1px;
+  background: var(--border);
+  margin: 12px 0;
+  flex-shrink: 0;
+}
+
+.result-text {
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.result-text.is-loading {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+/* Clean Commercial Footer */
+.foot {
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.btn-copy {
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn-copy:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.btn-copy.is-copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.btn-copy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn-ai {
+  border: none;
+  border-radius: 7px;
+  padding: 5px 11px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.btn-ai:hover {
+  background: var(--accent);
+  color: var(--accent-on);
+}

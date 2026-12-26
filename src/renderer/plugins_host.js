@@ -3,6 +3,9 @@
 (function (root) {
   'use strict';
 
+  const ALLOWED_PLUGIN_ACTIONS = Object.freeze(['start_pomodoro', 'open_chat', 'add_todo', 'celebrate']);
+  const ALLOWED_PLUGIN_ACTION_SET = new Set(ALLOWED_PLUGIN_ACTIONS);
+
   function createPluginIconSvg(iconName) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('width', '13');
@@ -37,21 +40,108 @@
     return svg;
   }
 
-  function createPluginsHost(containerEl, { onOpenUrl, onLayoutChanged }) {
+  function createPluginsHost(containerEl, { onOpenUrl, onRunAction, onLayoutChanged, hideDelayMs = 450 } = {}) {
     let activeWidgets = [];
+    let revealed = false;
+    let hideTimer = null;
+    let lastSignature = '';
+
+    function clearHideTimer() {
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    }
+
+    function applyRevealState(nextRevealed) {
+      const target = activeWidgets.length > 0 && Boolean(nextRevealed);
+      if (revealed === target) return false;
+      revealed = target;
+      if (containerEl) {
+        containerEl.classList.toggle('is-visible', revealed);
+      }
+      if (onLayoutChanged) onLayoutChanged();
+      return true;
+    }
+
+    function isPointInZone(mx, my, pad = 4) {
+      // Disabled completely when hidden or when no plugin is enabled
+      if (!revealed || activeWidgets.length === 0 || !containerEl) return false;
+      const rect = containerEl.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+      return (
+        mx >= rect.left - pad &&
+        mx <= rect.right + pad &&
+        my >= rect.top - pad &&
+        my <= rect.bottom + pad
+      );
+    }
+
+    function setHoverActive(active, { immediate = false } = {}) {
+      // Plugins OFF: do not arm or run any hover trigger
+      if (activeWidgets.length === 0) {
+        clearHideTimer();
+        if (revealed) applyRevealState(false);
+        return false;
+      }
+      if (active) {
+        clearHideTimer();
+        applyRevealState(true);
+        return true;
+      }
+      if (immediate || hideDelayMs <= 0) {
+        clearHideTimer();
+        applyRevealState(false);
+        return false;
+      }
+      if (revealed && hideTimer === null) {
+        hideTimer = setTimeout(() => {
+          hideTimer = null;
+          applyRevealState(false);
+        }, hideDelayMs);
+      }
+      return revealed;
+    }
+
+    function hideImmediate() {
+      clearHideTimer();
+      applyRevealState(false);
+    }
 
     function render(widgets) {
-      activeWidgets = Array.isArray(widgets) ? widgets.filter(Boolean) : [];
+      activeWidgets = Array.isArray(widgets)
+        ? widgets.filter((w) => w && typeof w === 'object' && !Array.isArray(w))
+        : [];
       if (!containerEl) return;
-      containerEl.textContent = '';
 
       if (activeWidgets.length === 0) {
-        containerEl.classList.remove('is-visible');
-        if (onLayoutChanged) onLayoutChanged();
+        clearHideTimer();
+        revealed = false;
+        const wasNonEmpty = lastSignature !== '';
+        lastSignature = '';
+        containerEl.textContent = '';
+        containerEl.classList.remove('has-plugins', 'is-visible');
+        if (wasNonEmpty && onLayoutChanged) onLayoutChanged();
         return;
       }
 
+      // Skip redundant DOM rebuilds on periodic refreshes so active hovers/clicks never break
+      let nextSignature = '';
+      try {
+        nextSignature = JSON.stringify(activeWidgets);
+      } catch (_) {
+        nextSignature = String(Date.now());
+      }
+      if (nextSignature === lastSignature) {
+        containerEl.classList.add('has-plugins');
+        containerEl.classList.toggle('is-visible', revealed);
+        return;
+      }
+      lastSignature = nextSignature;
+      containerEl.textContent = '';
+
       for (const w of activeWidgets) {
+        if (!w || typeof w !== 'object') continue;
         const card = document.createElement('div');
         card.className = 'plugin-capsule';
 
@@ -89,33 +179,82 @@
           const row = document.createElement('div');
           row.className = 'plugin-cap-actions';
           for (const act of w.actions) {
+            if (!act || typeof act !== 'object') continue;
+            const label = typeof act.label === 'string' ? act.label.trim() : '';
+            if (!label) continue;
+
+            const actionName = typeof act.action === 'string' ? act.action.trim().toLowerCase() : '';
+            if (actionName && ALLOWED_PLUGIN_ACTION_SET.has(actionName)) {
+              const payload =
+                act.payload && typeof act.payload === 'object' && !Array.isArray(act.payload) ? act.payload : {};
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'plugin-cap-btn plugin-cap-btn--action';
+              btn.textContent = label;
+              btn.dataset.pluginAction = actionName;
+              btn.title =
+                actionName === 'add_todo' && typeof payload.text === 'string' && payload.text.trim()
+                  ? payload.text.trim()
+                  : label;
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                btn.blur();
+                if (onRunAction) {
+                  onRunAction({
+                    pluginId: typeof w.id === 'string' ? w.id : '',
+                    action: actionName,
+                    payload,
+                  });
+                }
+              });
+              row.appendChild(btn);
+              continue;
+            }
+
+            const url = typeof act.url === 'string' ? act.url.trim() : '';
+            if (!url || !/^https?:\/\//i.test(url)) continue;
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'plugin-cap-btn';
-            btn.textContent = act.label;
-            btn.title = act.url;
+            btn.textContent = label;
+            btn.title = url;
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              if (onOpenUrl) onOpenUrl(act.url);
+              btn.blur();
+              if (onOpenUrl) onOpenUrl(url);
             });
             row.appendChild(btn);
           }
-          card.appendChild(row);
+          if (row.childElementCount > 0) {
+            card.appendChild(row);
+          }
         }
 
         containerEl.appendChild(card);
       }
 
-      containerEl.classList.add('is-visible');
+      // Mount geometry for bubble hover-zone, while staying hidden until triggered
+      containerEl.classList.add('has-plugins');
+      containerEl.classList.toggle('is-visible', revealed);
       if (onLayoutChanged) onLayoutChanged();
     }
 
     return {
       render,
-      isVisible: () => activeWidgets.length > 0,
+      hasWidgets: () => activeWidgets.length > 0,
+      isVisible: () => activeWidgets.length > 0 && revealed,
       count: () => activeWidgets.length,
+      isPointInZone,
+      setHoverActive,
+      hideImmediate,
     };
   }
 
-  root.ChibiPluginsHost = { createPluginsHost };
-})(window);
+  const api = { createPluginsHost, ALLOWED_PLUGIN_ACTIONS };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.ChibiPluginsHost = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

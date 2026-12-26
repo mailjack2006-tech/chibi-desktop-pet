@@ -1,0 +1,414 @@
+/* Styles for palette.html (Raycast / Spotlight style Command Palette). */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+:root,
+html[data-theme="ios-light"] {
+  --bg: #FFFFFF;
+  --surface-soft: #F3F5F8;
+  --surface-hover: rgba(17, 24, 39, 0.045);
+  --surface-active: rgba(37, 99, 235, 0.10);
+  --border: #E5E7EB;
+  --border-strong: #CBD5E1;
+  --ink: #111827;
+  --ink-2: #4B5563;
+  --ink-muted: #8C95A3;
+  --accent: #2563EB;
+  --accent-soft: rgba(37, 99, 235, 0.11);
+  --accent-ink: #1D4ED8;
+  --warn: #B45309;
+  --warn-bg: rgba(245, 158, 11, 0.13);
+  --scroll: rgba(17, 24, 39, 0.16);
+  --win-shadow: 0 16px 40px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.10);
+}
+
+html[data-theme="ios-dark"] {
+  --bg: #16171C;
+  --surface-soft: #1F212B;
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --surface-active: rgba(99, 102, 241, 0.20);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --ink: #F3F4F6;
+  --ink-2: #B4B9C6;
+  --ink-muted: #7C8292;
+  --accent: #6366F1;
+  --accent-soft: rgba(99, 102, 241, 0.22);
+  --accent-ink: #A5B4FC;
+  --warn: #FCD34D;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --scroll: rgba(255, 255, 255, 0.18);
+  --win-shadow: 0 18px 46px rgba(0, 0, 0, 0.60), 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+
+html[data-theme="warm-editorial"] {
+  --bg: #FAF9F6;
+  --surface-soft: #F1EEE7;
+  --surface-hover: rgba(31, 30, 28, 0.05);
+  --surface-active: rgba(217, 107, 79, 0.13);
+  --border: #E5E1D8;
+  --border-strong: #CEC7B9;
+  --ink: #1F1E1C;
+  --ink-2: #5B564E;
+  --ink-muted: #8C857B;
+  --accent: #D96B4F;
+  --accent-soft: rgba(217, 107, 79, 0.13);
+  --accent-ink: #B84F35;
+  --warn: #B45309;
+  --warn-bg: rgba(217, 119, 6, 0.13);
+  --scroll: rgba(31, 30, 28, 0.18);
+  --win-shadow: 0 16px 40px rgba(31, 30, 28, 0.18), 0 4px 12px rgba(31, 30, 28, 0.08);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', sans-serif;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  padding: 10px;
+}
+
+.palette-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--win-shadow);
+}
+
+.search-row {
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+}
+
+.search-icon {
+  color: var(--ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  user-select: text;
+  -webkit-app-region: no-drag;
+}
+
+.search-input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.clear-btn {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.clear-btn.is-visible {
+  display: inline-flex;
+}
+
+.clear-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.esc-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.esc-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.notice-bar {
+  display: none;
+  flex-shrink: 0;
+  padding: 7px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.notice-bar.is-visible {
+  display: block;
+}
+
+.list-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+}
+
+.list-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+
+.list-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.list-wrap::-webkit-scrollbar-thumb {
+  background: var(--scroll);
+  border-radius: 999px;
+}
+
+.cat-header {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+}
+
+.cat-header:first-child {
+  padding-top: 4px;
+}
+
+.cmd-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.06s ease;
+}
+
+.cmd-item:hover {
+  background: var(--surface-hover);
+}
+
+.cmd-item.is-selected {
+  background: var(--accent-soft);
+}
+
+.cmd-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cmd-item.is-selected .cmd-icon {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.cmd-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cmd-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-sub {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmd-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cmd-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+}
+
+.cmd-badge.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.cmd-kbd {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+}
+
+.empty-state {
+  display: none;
+  padding: 46px 20px;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.empty-state.is-visible {
+  display: block;
+}
+
+.empty-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 4px;
+}
+
+.empty-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.palette-footer {
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.footer-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hint-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hint-pair kbd {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-2);
+}
+
+.footer-shortcut-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.footer-shortcut-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.footer-shortcut-btn kbd {
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink-2);
+}

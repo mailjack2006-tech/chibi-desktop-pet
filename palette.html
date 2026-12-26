@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-HK" data-theme="ios-light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';" />
+  <title data-i18n="palette.title">快捷命令面板</title>
+  <link rel="stylesheet" href="./src/renderer/styles/palette.css" />
+</head>
+<body>
+  <div class="palette-card" role="dialog" aria-modal="true" aria-label="快捷命令面板" data-i18n-aria-label="palette.title">
+    <header class="search-row">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </span>
+      <input
+        id="palette-input"
+        class="search-input"
+        type="text"
+        maxlength="120"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="搜尋指令、角色、主題、外掛..."
+        aria-label="搜尋指令、角色、主題、外掛..."
+        data-i18n-placeholder="palette.searchPlaceholder"
+        data-i18n-aria-label="palette.searchPlaceholder"
+      />
+      <button
+        id="palette-clear"
+        class="clear-btn"
+        type="button"
+        title="清除搜尋"
+        aria-label="清除搜尋"
+        data-i18n-title="palette.clearSearch"
+        data-i18n-aria-label="palette.clearSearch"
+      >
+        <svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/>
+        </svg>
+      </button>
+      <button
+        id="palette-close"
+        class="esc-btn"
+        type="button"
+        title="關閉（Esc）"
+        aria-label="關閉（Esc）"
+        data-i18n-title="palette.closeTitle"
+        data-i18n-aria-label="palette.closeTitle"
+      >ESC</button>
+    </header>
+
+    <div id="palette-notice" class="notice-bar" role="status" aria-live="polite"></div>
+
+    <main id="palette-list-wrap" class="list-wrap">
+      <div id="palette-list" role="listbox" aria-label="快捷指令列表" data-i18n-aria-label="palette.listAriaLabel"></div>
+      <div id="palette-empty" class="empty-state">
+        <div class="empty-title" data-i18n="palette.emptyTitle">找不到符合的指令</div>
+        <div class="empty-sub" data-i18n="palette.emptySub">試試輸入角色名、主題、番茄鐘、歌詞或外掛名稱</div>
+      </div>
+    </main>
+
+    <footer class="palette-footer">
+      <div class="footer-hints">
+        <span class="hint-pair"><kbd>↑↓</kbd><span data-i18n="palette.hintMove">移動</span></span>
+        <span class="hint-pair"><kbd>Enter</kbd><span data-i18n="palette.hintRun">執行</span></span>
+        <span class="hint-pair"><kbd>Esc</kbd><span data-i18n="palette.hintClose">關閉</span></span>
+      </div>
+      <button id="palette-shortcut-btn" class="footer-shortcut-btn" type="button" title="前往自訂快捷鍵" data-i18n-title="palette.footerShortcutTitle">
+        <span data-i18n="palette.footerShortcutLabel">全域熱鍵</span>
+        <kbd id="palette-shortcut-kbd">Ctrl+Alt+K</kbd>
+      </button>
+    </footer>
+  </div>
+
+  <script src="./shared_presets.js"></script>
+  <script src="./theme_utils.js"></script>
+  <script src="./src/renderer/i18n_client.js"></script>
+  <script src="./src/shared/palette_search.js"></script>
+  <script src="./palette_renderer.js"></script>
+</body>
+</html>

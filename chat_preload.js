@@ -1,6 +1,30 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+function subscribe(channel, cb) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = (_e, data) => cb(data);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
+function subscribeNoArgs(channel, cb) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = () => cb();
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
+const qcEnabled = Boolean(
+  (process && process.env && process.env.CHIBI_QC === '1') ||
+    (process && Array.isArray(process.argv) && process.argv.includes('--chibi-qc'))
+);
+
 contextBridge.exposeInMainWorld('chatAPI', {
+  qcEnabled,
   getInit: () => ipcRenderer.invoke('chat:get-init'),
   saveConfig: (cfg) => ipcRenderer.invoke('chat:save-config', cfg),
   reencryptKey: () => ipcRenderer.invoke('chat:reencrypt-key'),
@@ -16,11 +40,13 @@ contextBridge.exposeInMainWorld('chatAPI', {
   abortStream: () => ipcRenderer.send('chat:abort'),
   clearHistory: () => ipcRenderer.send('chat:clear'),
   close: () => ipcRenderer.send('chat:close'),
-  onStreamEvent: (cb) => ipcRenderer.on('chat:stream-event', (_e, ev) => cb(ev)),
-  onAttachSnip: (cb) => ipcRenderer.on('chat:attach-snip', (_e, payload) => cb(payload)),
-  onThemeSync: (cb) => ipcRenderer.on('chat:theme-sync', (_e, theme) => cb(theme)),
-  onConfigSync: (cb) => ipcRenderer.on('chat:config-sync', (_e, cfg) => cb(cfg)),
-  onContextSync: (cb) => ipcRenderer.on('chat:context-sync', (_e, ctx) => cb(ctx)),
-  onFocusInput: (cb) => ipcRenderer.on('chat:focus-input', () => cb()),
-  onSetTab: (cb) => ipcRenderer.on('chat:set-tab', (_e, tab) => cb(tab)),
+  onStreamEvent: (cb) => subscribe('chat:stream-event', cb),
+  onAttachSnip: (cb) => subscribe('chat:attach-snip', cb),
+  onThemeSync: (cb) => subscribe('chat:theme-sync', cb),
+  onConfigSync: (cb) => subscribe('chat:config-sync', cb),
+  onContextSync: (cb) => subscribe('chat:context-sync', cb),
+  onFocusInput: (cb) => subscribeNoArgs('chat:focus-input', cb),
+  onSetTab: (cb) => subscribe('chat:set-tab', cb),
+  getI18nState: () => ipcRenderer.invoke('i18n:get-state'),
+  onI18nChanged: (cb) => subscribe('i18n:changed', cb),
 });

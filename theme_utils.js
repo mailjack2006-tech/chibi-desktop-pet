@@ -8,15 +8,6 @@
     text: '',
   };
 
-  const CUSTOM_PRESETS = [
-    { id: 'sage', label: '松茶綠', bg: '#F6F8F7', accent: '#0F766E', text: '' },
-    { id: 'sakura', label: '櫻霧粉', bg: '#FDF8F9', accent: '#DB2777', text: '' },
-    { id: 'ocean', label: '海鹽藍', bg: '#F4F8FC', accent: '#0284C7', text: '' },
-    { id: 'violet', label: '紫藤夜', bg: '#171522', accent: '#A855F7', text: '' },
-    { id: 'forest', label: '森林夜', bg: '#131A17', accent: '#10B981', text: '' },
-    { id: 'cocoa', label: '可可暖', bg: '#1D1816', accent: '#E07A5F', text: '' },
-  ];
-
   const HEX_RE = PRESETS.HEX_COLOR_RE || /^#[0-9a-fA-F]{6}$/;
 
   function sanitizeHex(val, fallback) {
@@ -85,6 +76,55 @@
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
+  function isDarkCustomTheme(raw) {
+    const cfg = sanitizeCustomTheme(raw);
+    return relLum(cfg.bg) < 0.34;
+  }
+
+  function ensureContrast(fgHex, bgHex, targetRatio, preferLight) {
+    if (contrastRatio(fgHex, bgHex) >= targetRatio) return fgHex;
+    const primary = preferLight ? '#FFFFFF' : '#000000';
+    const alt = preferLight ? '#000000' : '#FFFFFF';
+    const target = contrastRatio(primary, bgHex) >= contrastRatio(alt, bgHex) ? primary : alt;
+    if (contrastRatio(target, bgHex) < targetRatio) {
+      return target;
+    }
+    let lo = 0;
+    let hi = 1;
+    let best = target;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) * 0.5;
+      const candidate = mix(fgHex, target, mid);
+      if (contrastRatio(candidate, bgHex) >= targetRatio) {
+        best = candidate;
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    return best;
+  }
+
+  function mixWithContrastFloor(fgHex, bgHex, desiredT, minRatio) {
+    const direct = mix(fgHex, bgHex, desiredT);
+    if (contrastRatio(direct, bgHex) >= minRatio) return direct;
+    if (contrastRatio(fgHex, bgHex) <= minRatio) return fgHex;
+    let lo = 0;
+    let hi = desiredT;
+    let best = fgHex;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) * 0.5;
+      const candidate = mix(fgHex, bgHex, mid);
+      if (contrastRatio(candidate, bgHex) >= minRatio) {
+        best = candidate;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return best;
+  }
+
   function rgba(hex, alpha) {
     const [r, g, b] = hexToRgb(hex);
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -124,14 +164,17 @@
     const accent = cfg.accent;
     const isDark = relLum(bg) < 0.34;
 
-    // Honor manual text RGB smoothly while guarding against invisible identical-to-bg lockout
+    // Honor manual text RGB while enforcing WCAG-readable contrast floors on primary & secondary text
     let ink = isDark ? '#F3F4F6' : '#181A1F';
-    if (cfg.text && contrastRatio(cfg.text, bg) >= 1.35) {
+    if (contrastRatio(ink, bg) < 4.5) {
+      ink = ensureContrast(ink, bg, 4.5, isDark);
+    }
+    if (cfg.text && contrastRatio(cfg.text, bg) >= 3.0) {
       ink = cfg.text;
     }
 
-    const ink2 = mix(ink, bg, isDark ? 0.28 : 0.32);
-    const inkMuted = mix(ink, bg, isDark ? 0.48 : 0.50);
+    const ink2 = mixWithContrastFloor(ink, bg, isDark ? 0.28 : 0.32, 4.5);
+    const inkMuted = mixWithContrastFloor(ink, bg, isDark ? 0.48 : 0.50, 4.0);
     const sidebarBg = isDark ? mix(bg, '#000000', 0.20) : mix(bg, '#000000', 0.032);
     const barBg = isDark ? mix(bg, '#000000', 0.16) : mix(bg, '#000000', 0.02);
     const surfaceSoft = isDark ? mix(bg, '#FFFFFF', 0.065) : mix(bg, '#000000', 0.048);
@@ -141,13 +184,11 @@
 
     const accentHover = isDark ? mix(accent, '#FFFFFF', 0.16) : mix(accent, '#000000', 0.14);
     const accentSoft = rgba(accent, isDark ? 0.19 : 0.11);
-    const accentOn = relLum(accent) > 0.45 ? '#111827' : '#FFFFFF';
+    const accentOn =
+      contrastRatio('#111827', accent) >= contrastRatio('#FFFFFF', accent) ? '#111827' : '#FFFFFF';
 
-    // Ensure accent text on bg is always readable
-    let accentInk = accent;
-    if (contrastRatio(accentInk, bg) < 3.6) {
-      accentInk = isDark ? mix(accent, '#FFFFFF', 0.45) : mix(accent, '#000000', 0.36);
-    }
+    // Ensure accent text on bg always reaches WCAG AA (>= 4.5:1)
+    const accentInk = ensureContrast(accent, bg, 4.5, isDark);
 
     const userBg = isDark ? mix(bg, '#FFFFFF', 0.10) : accent;
     const userInk = isDark ? ink : accentOn;
@@ -284,10 +325,12 @@
 
     if (valid === 'custom') {
       const vars = computeCustomVars(custom);
+      el.style.setProperty('color-scheme', isDarkCustomTheme(custom) ? 'dark' : 'light');
       for (const [k, v] of Object.entries(vars)) {
         el.style.setProperty(k, v);
       }
     } else {
+      el.style.removeProperty('color-scheme');
       for (const k of MANAGED_VARS) {
         el.style.removeProperty(k);
       }
@@ -296,8 +339,8 @@
 
   window.ChibiTheme = {
     DEFAULT_CUSTOM,
-    CUSTOM_PRESETS,
     sanitizeCustomTheme,
+    isDarkCustomTheme,
     computeCustomVars,
     hexToRgb100,
     rgb100ToHex,

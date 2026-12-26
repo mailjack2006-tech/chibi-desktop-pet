@@ -1,512 +1,47 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-theme="ios-light">
+<html lang="zh-HK" data-theme="ios-light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';" />
-  <title>速記待辦</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      user-select: none;
-    }
-
-    :root,
-    html[data-theme="ios-light"] {
-      --bg: #FFFFFF;
-      --surface-soft: #F3F5F8;
-      --surface-hover: rgba(17, 24, 39, 0.045);
-      --border: #E5E7EB;
-      --border-strong: #CBD5E1;
-      --ink: #111827;
-      --ink-2: #4B5563;
-      --ink-muted: #8C95A3;
-      --accent: #2563EB;
-      --accent-soft: rgba(37, 99, 235, 0.10);
-      --accent-ink: #1D4ED8;
-      --check-radius: 50%;
-      --ok: #16A34A;
-      --warn: #B45309;
-      --warn-bg: rgba(245, 158, 11, 0.13);
-      --danger: #DC2626;
-      --scroll: rgba(17, 24, 39, 0.14);
-      --accent-on: #FFFFFF;
-      --win-shadow: 0 10px 26px rgba(15, 23, 42, 0.15), 0 2px 6px rgba(15, 23, 42, 0.07);
-    }
-
-    html[data-theme="ios-dark"] {
-      --bg: #16171C;
-      --surface-soft: #1F212B;
-      --surface-hover: rgba(255, 255, 255, 0.05);
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.22);
-      --ink: #F3F4F6;
-      --ink-2: #B4B9C6;
-      --ink-muted: #7C8292;
-      --accent: #6366F1;
-      --accent-soft: rgba(99, 102, 241, 0.18);
-      --accent-ink: #A5B4FC;
-      --check-radius: 5px;
-      --ok: #4ADE80;
-      --warn: #FCD34D;
-      --warn-bg: rgba(245, 158, 11, 0.16);
-      --danger: #F87171;
-      --scroll: rgba(255, 255, 255, 0.16);
-      --accent-on: #FFFFFF;
-      --win-shadow: 0 12px 30px rgba(0, 0, 0, 0.50), 0 2px 8px rgba(0, 0, 0, 0.30);
-    }
-
-    html[data-theme="warm-editorial"] {
-      --bg: #FAF9F6;
-      --surface-soft: #F1EEE7;
-      --surface-hover: rgba(31, 30, 28, 0.045);
-      --border: #E5E1D8;
-      --border-strong: #CEC7B9;
-      --ink: #1F1E1C;
-      --ink-2: #5B564E;
-      --ink-muted: #8C857B;
-      --accent: #D96B4F;
-      --accent-soft: rgba(217, 107, 79, 0.12);
-      --accent-ink: #B84F35;
-      --check-radius: 5px;
-      --ok: #2F7D57;
-      --warn: #B45309;
-      --warn-bg: rgba(217, 119, 6, 0.13);
-      --danger: #C94A38;
-      --scroll: rgba(31, 30, 28, 0.16);
-      --accent-on: #FFFFFF;
-      --win-shadow: 0 10px 26px rgba(31, 30, 28, 0.14), 0 2px 6px rgba(31, 30, 28, 0.06);
-    }
-
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: transparent;
-      color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft YaHei UI', sans-serif;
-      font-size: 13px;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    body {
-      padding: 10px;
-    }
-
-    .card {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      box-shadow: var(--win-shadow);
-    }
-
-    .tabular {
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Integrated Seamless Draggable Header */
-    .top-bar {
-      height: 40px;
-      flex-shrink: 0;
-      padding: 0 10px 0 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      -webkit-app-region: drag;
-    }
-
-    .tabs {
-      display: flex;
-      align-items: stretch;
-      height: 100%;
-      gap: 16px;
-      -webkit-app-region: no-drag;
-    }
-
-    .tab-btn {
-      position: relative;
-      border: none;
-      background: transparent;
-      color: var(--ink-muted);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 0 2px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      transition: color 0.13s ease;
-    }
-
-    .tab-btn:hover {
-      color: var(--ink-2);
-    }
-
-    .tab-btn.is-active {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
-    .tab-btn.is-active::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: 2px;
-      border-radius: 2px;
-      background: var(--ink);
-    }
-
-    html[data-theme="warm-editorial"] .tab-btn.is-active::after {
-      background: var(--accent);
-    }
-
-    .tab-count {
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--ink-muted);
-    }
-
-    .icon-close {
-      width: 26px;
-      height: 26px;
-      border: none;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--ink-muted);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      -webkit-app-region: no-drag;
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-
-    .icon-close:hover {
-      background: var(--surface-hover);
-      color: var(--ink);
-    }
-
-    .pane {
-      display: none;
-      flex: 1;
-      min-height: 0;
-      flex-direction: column;
-    }
-
-    .pane.is-active {
-      display: flex;
-    }
-
-    .scroll-list {
-      list-style: none;
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 6px 14px;
-    }
-
-    .scroll-list::-webkit-scrollbar { width: 4px; }
-    .scroll-list::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 99px; }
-
-    .list-empty {
-      font-size: 12px;
-      color: var(--ink-muted);
-      text-align: center;
-      padding: 48px 12px;
-      line-height: 1.6;
-    }
-
-    /* Seamless Todo Rows */
-    .todo-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 4px;
-      border-bottom: 1px solid var(--border);
-      transition: background 0.12s ease;
-    }
-
-    .todo-item:last-child {
-      border-bottom: none;
-    }
-
-    .todo-check {
-      width: 17px;
-      height: 17px;
-      border-radius: var(--check-radius);
-      border: 1.5px solid var(--border-strong);
-      background: transparent;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      color: transparent;
-      transition: background 0.14s ease, border-color 0.14s ease;
-    }
-
-    .todo-check:hover {
-      border-color: var(--accent);
-    }
-
-    .todo-item.is-done .todo-check {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-on);
-    }
-
-    .todo-text {
-      flex: 1;
-      min-width: 0;
-      font-size: 13px;
-      color: var(--ink);
-      line-height: 1.4;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .todo-item.is-done .todo-text {
-      color: var(--ink-muted);
-      text-decoration: line-through;
-    }
-
-    .todo-del {
-      border: none;
-      background: transparent;
-      color: var(--ink-muted);
-      width: 22px;
-      height: 22px;
-      border-radius: 5px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
-    }
-
-    .todo-item:hover .todo-del {
-      opacity: 1;
-    }
-
-    .todo-del:hover {
-      color: var(--danger);
-      background: var(--surface-hover);
-    }
-
-    .todo-input-wrap {
-      padding: 8px 14px;
-      border-top: 1px solid var(--border);
-    }
-
-    #todo-input {
-      width: 100%;
-      height: 30px;
-      border: none;
-      outline: none;
-      background: transparent;
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 12.5px;
-      user-select: text;
-    }
-
-    #todo-input::placeholder {
-      color: var(--ink-muted);
-    }
-
-    /* Seamless Clipboard Rows */
-    .clip-item {
-      padding: 9px 4px;
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-      transition: background 0.12s ease;
-    }
-
-    .clip-item:last-child {
-      border-bottom: none;
-    }
-
-    .clip-item:hover {
-      background: var(--surface-hover);
-    }
-
-    .clip-text {
-      font-size: 12.5px;
-      color: var(--ink);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin-bottom: 3px;
-    }
-
-    .clip-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--ink-muted);
-    }
-
-    .clip-meta-left {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .clip-kind {
-      font-size: 10px;
-      font-weight: 600;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: var(--surface-soft);
-      color: var(--ink-2);
-    }
-
-    .clip-kind.is-url {
-      background: var(--accent-soft);
-      color: var(--accent-ink);
-    }
-
-    .clip-copied-tag {
-      font-size: 10.5px;
-      font-weight: 600;
-      color: var(--ok);
-      opacity: 0;
-      transition: opacity 0.15s ease;
-    }
-
-    .clip-item.is-copied .clip-copied-tag {
-      opacity: 1;
-    }
-
-    .clip-footer-bar {
-      padding: 7px 14px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--ink-muted);
-    }
-
-    .clip-footer-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-
-    .mini-btn {
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--ink-2);
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 500;
-      padding: 2.5px 8px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-
-    .mini-btn:hover {
-      background: var(--surface-hover);
-      color: var(--ink);
-    }
-
-    .mini-btn.is-paused {
-      background: var(--warn-bg);
-      color: var(--warn);
-      border-color: transparent;
-    }
-
-    .mini-btn-danger:hover {
-      color: var(--danger);
-      border-color: var(--danger);
-    }
-
-    /* Quiet Monospace System Vitals Footer (Matches A/B/C Concept Previews) */
-    .vitals-bar {
-      height: 36px;
-      flex-shrink: 0;
-      padding: 0 16px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--ink-muted);
-    }
-
-    .vital-stat {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .vital-stat.is-hidden {
-      display: none;
-    }
-
-    .vital-val {
-      color: var(--ink-2);
-      font-weight: 600;
-    }
-  </style>
+  <title data-i18n="todo.title">速記待辦</title>
+  <link rel="stylesheet" href="./src/renderer/styles/todo.css" />
 </head>
 <body>
   <div class="card">
     <header class="top-bar">
-      <div class="tabs">
-        <button id="tab-todo" class="tab-btn is-active" data-tab="todo" type="button">
-          <span>待辦</span>
+      <div class="tabs" role="tablist">
+        <button id="tab-todo" class="tab-btn is-active" data-tab="todo" type="button" role="tab" aria-selected="true" aria-controls="pane-todo">
+          <span data-i18n="todo.tabs.todo">待辦</span>
           <span id="todo-count" class="tab-count tabular">0/0</span>
         </button>
-        <button id="tab-clip" class="tab-btn" data-tab="clip" type="button">
-          <span>剪貼簿</span>
+        <button id="tab-clip" class="tab-btn" data-tab="clip" type="button" role="tab" aria-selected="false" aria-controls="pane-clip">
+          <span data-i18n="todo.tabs.clip">剪貼簿</span>
           <span id="clip-count" class="tab-count tabular">0</span>
         </button>
       </div>
-      <button id="todo-close" class="icon-close" type="button" title="關閉（Esc）">
+      <button id="todo-close" class="icon-close" type="button" title="關閉（Esc）" aria-label="關閉（Esc）" data-i18n-title="todo.closeTitle" data-i18n-aria-label="todo.closeTitle">
         <svg width="11" height="11" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.45" stroke-linecap="round">
           <line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/>
         </svg>
       </button>
     </header>
 
-    <section id="pane-todo" class="pane is-active">
+    <section id="pane-todo" class="pane is-active" role="tabpanel" aria-labelledby="tab-todo">
       <ul id="todo-list" class="scroll-list"></ul>
+      <div id="todo-limit-hint" class="todo-limit-hint" role="status" aria-live="polite"></div>
       <div class="todo-input-wrap">
-        <input id="todo-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="+ 新增待辦事項，按 Enter 儲存..." />
+        <input id="todo-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="+ 新增待辦事項，按 Enter 儲存..." aria-label="+ 新增待辦事項，按 Enter 儲存..." data-i18n-placeholder="todo.inputPlaceholder" data-i18n-aria-label="todo.inputPlaceholder" />
       </div>
     </section>
 
-    <section id="pane-clip" class="pane">
+    <section id="pane-clip" class="pane" role="tabpanel" aria-labelledby="tab-clip">
       <ul id="clip-list" class="scroll-list"></ul>
       <div class="clip-footer-bar">
-        <span id="clip-privacy-note">自動略過金鑰密碼 · 僅存記憶體</span>
+        <span id="clip-privacy-note" data-i18n="todo.clip.privacyActive">自動略過金鑰密碼 · 僅存記憶體</span>
         <div class="clip-footer-actions">
-          <button id="clip-pause" class="mini-btn" type="button">暫停</button>
-          <button id="clip-clear" class="mini-btn mini-btn-danger" type="button">清空</button>
+          <button id="clip-pause" class="mini-btn" type="button" data-i18n="todo.clip.pause">暫停</button>
+          <button id="clip-clear" class="mini-btn mini-btn-danger" type="button" data-i18n="todo.clip.clear">清空</button>
         </div>
       </div>
     </section>
@@ -518,7 +53,9 @@
     </footer>
   </div>
 
+  <script src="./shared_presets.js"></script>
   <script src="./theme_utils.js"></script>
+  <script src="./src/renderer/i18n_client.js"></script>
   <script src="./todo_renderer.js"></script>
 </body>
 </html>

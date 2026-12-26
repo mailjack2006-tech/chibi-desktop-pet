@@ -1,6 +1,21 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+function subscribe(channel, cb) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = (_e, data) => cb(data);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
+const qcEnabled = Boolean(
+  (process && process.env && process.env.CHIBI_QC === '1') ||
+    (process && Array.isArray(process.argv) && process.argv.includes('--chibi-qc'))
+);
+
 contextBridge.exposeInMainWorld('controlAPI', {
+  qcEnabled,
   getAll: () => ipcRenderer.invoke('control:get-all'),
   updateState: (patch) => ipcRenderer.invoke('control:update-state', patch),
   runAction: (payload) => ipcRenderer.invoke('control:action', payload),
@@ -16,6 +31,7 @@ contextBridge.exposeInMainWorld('controlAPI', {
   },
   installChibiPack: (filePath) => ipcRenderer.invoke('control:install-chibipack', { filePath: filePath || '' }),
   exportChibiPack: (charId) => ipcRenderer.invoke('control:export-chibipack', String(charId || '')),
+  deleteCharacter: (charId) => ipcRenderer.invoke('control:delete-character', String(charId || '')),
   getDialogues: (charId) => ipcRenderer.invoke('control:get-dialogues', String(charId || '')),
   saveDialogues: (id, dialogues) => ipcRenderer.invoke('control:save-dialogues', { id: String(id || ''), dialogues }),
 
@@ -36,7 +52,18 @@ contextBridge.exposeInMainWorld('controlAPI', {
   relaunchApp: () => ipcRenderer.invoke('control:relaunch-app'),
   openReleasePage: () => ipcRenderer.invoke('control:open-release-page'),
 
-  onStateSync: (cb) => ipcRenderer.on('control:state-sync', (_e, data) => cb(data)),
-  onSetTab: (cb) => ipcRenderer.on('control:set-tab', (_e, tab) => cb(tab)),
-  onUpdateState: (cb) => ipcRenderer.on('control:update-state', (_e, st) => cb(st)),
+  // Customizable Global Shortcuts (P-03) & Unified 30s Diagnostics / Sanitized Copy (P-10 + P-16)
+  updateShortcuts: (payload) => ipcRenderer.invoke('control:update-shortcuts', payload),
+  startDiagRecording: () => ipcRenderer.invoke('control:diag-start'),
+  stopDiagRecording: () => ipcRenderer.invoke('control:diag-stop'),
+  copyDiagSummary: () => ipcRenderer.invoke('control:diag-copy'),
+
+  onStateSync: (cb) => subscribe('control:state-sync', cb),
+  onSetTab: (cb) => subscribe('control:set-tab', cb),
+  onUpdateState: (cb) => subscribe('control:update-state', cb),
+
+  // i18n
+  getI18nState: () => ipcRenderer.invoke('i18n:get-state'),
+  setLanguage: (lang) => ipcRenderer.invoke('i18n:set-language', String(lang || 'auto')),
+  onI18nChanged: (cb) => subscribe('i18n:changed', cb),
 });

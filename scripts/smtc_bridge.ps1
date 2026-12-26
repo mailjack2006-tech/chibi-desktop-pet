@@ -41,6 +41,30 @@ public static class SmtcStdinHost {
     [DllImport("shell32.dll")]
     private static extern int SHQueryUserNotificationState(out int pquns);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr dpiContext);
+
+    [DllImport("shcore.dll")]
+    private static extern int SetProcessDpiAwareness(int value);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDPIAware();
+
+    public static void EnableDpiAwareness() {
+        try {
+            if (SetProcessDpiAwarenessContext(new IntPtr(-4))) return; // PerMonitorV2
+        } catch {}
+        try {
+            if (SetProcessDpiAwarenessContext(new IntPtr(-3))) return; // PerMonitor
+        } catch {}
+        try {
+            if (SetProcessDpiAwareness(2) == 0) return; // PROCESS_PER_MONITOR_DPI_AWARE
+        } catch {}
+        try {
+            SetProcessDPIAware();
+        } catch {}
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int Left, Top, Right, Bottom; }
 
@@ -168,43 +192,59 @@ function Await-WinRT($op, $resultType, $timeoutMs = 2000) {
     return $null
 }
 
-function Get-FriendlyAppName([string]$appId) {
-    if ([string]::IsNullOrWhiteSpace($appId)) { return '音樂播放' }
+function Get-MediaSourceInfo([string]$appId) {
+    if ([string]::IsNullOrWhiteSpace($appId)) { return @{ id = 'music'; label = 'Music' } }
     $low = $appId.ToLowerInvariant()
-    if ($low -match 'spotify') { return 'Spotify' }
-    if ($low -match 'cloudmusic|netease') { return '網易雲音樂' }
-    if ($low -match 'qqmusic') { return 'QQ 音樂' }
-    if ($low -match 'kugou') { return '酷狗音樂' }
-    if ($low -match 'kuwo') { return '酷我音樂' }
-    if ($low -match 'bilibili') { return 'Bilibili' }
-    if ($low -match 'applemusic|itunes') { return 'Apple Music' }
-    if ($low -match 'ytmusic|youtube') { return 'YouTube Music' }
-    if ($low -match 'chrome') { return 'Chrome 影音' }
-    if ($low -match 'msedge|edge') { return 'Edge 影音' }
-    if ($low -match 'firefox') { return 'Firefox 影音' }
-    if ($low -match 'brave') { return 'Brave 影音' }
-    if ($low -match 'potplayer') { return 'PotPlayer' }
-    if ($low -match 'vlc') { return 'VLC' }
-    if ($low -match 'foobar') { return 'foobar2000' }
-    if ($low -match 'zunemusic|mediaplayer') { return '媒體播放器' }
+    if ($low -match 'spotify') { return @{ id = 'spotify'; label = 'Spotify' } }
+    if ($low -match 'cloudmusic|netease') { return @{ id = 'netease'; label = 'NetEase Cloud Music' } }
+    if ($low -match 'qqmusic') { return @{ id = 'qqmusic'; label = 'QQ Music' } }
+    if ($low -match 'kugou') { return @{ id = 'kugou'; label = 'KuGou Music' } }
+    if ($low -match 'kuwo') { return @{ id = 'kuwo'; label = 'KuWo Music' } }
+    if ($low -match 'bilibili') { return @{ id = 'bilibili'; label = 'Bilibili' } }
+    if ($low -match 'applemusic|itunes') { return @{ id = 'applemusic'; label = 'Apple Music' } }
+    if ($low -match 'ytmusic|youtube') { return @{ id = 'ytmusic'; label = 'YouTube Music' } }
+    if ($low -match 'chrome') { return @{ id = 'chrome'; label = 'Chrome' } }
+    if ($low -match 'msedge|edge') { return @{ id = 'edge'; label = 'Edge' } }
+    if ($low -match 'firefox') { return @{ id = 'firefox'; label = 'Firefox' } }
+    if ($low -match 'brave') { return @{ id = 'brave'; label = 'Brave' } }
+    if ($low -match 'potplayer') { return @{ id = 'potplayer'; label = 'PotPlayer' } }
+    if ($low -match 'vlc') { return @{ id = 'vlc'; label = 'VLC' } }
+    if ($low -match 'foobar') { return @{ id = 'foobar2000'; label = 'foobar2000' } }
+    if ($low -match 'zunemusic|mediaplayer') { return @{ id = 'mediaplayer'; label = 'Media Player' } }
     $clean = ($appId -replace '!.*$', '' -replace '\.exe$', '')
     if ($clean.Length -gt 16) { $clean = $clean.Substring(0, 16) }
-    return $clean
+    return @{ id = ''; label = $clean }
 }
 
 function Get-ThumbnailDataUrl($thumbRef) {
     if ($null -eq $thumbRef -or $null -eq $asStreamForRead) { return '' }
+    $stream = $null
+    $netStream = $null
+    $ms = $null
     try {
         $stream = Await-WinRT ($thumbRef.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType]) 1800
         if ($null -eq $stream) { return '' }
         $netStream = $asStreamForRead.Invoke($null, @($stream))
         if ($null -eq $netStream) { return '' }
+        if ($netStream.CanSeek) {
+            try {
+                $declaredSize = [int64]$netStream.Length
+                if ($declaredSize -gt 2097152 -or ($declaredSize -gt 0 -and $declaredSize -lt 16)) {
+                    return ''
+                }
+            } catch {}
+        }
         $ms = New-Object System.IO.MemoryStream
-        $netStream.CopyTo($ms)
+        $buf = New-Object byte[] 16384
+        $total = 0
+        while (($read = $netStream.Read($buf, 0, $buf.Length)) -gt 0) {
+            $total += $read
+            if ($total -gt 2097152) {
+                return ''
+            }
+            $ms.Write($buf, 0, $read)
+        }
         $bytes = $ms.ToArray()
-        $ms.Dispose()
-        $netStream.Dispose()
-        try { $stream.Dispose() } catch {}
         if ($null -eq $bytes -or $bytes.Length -lt 16 -or $bytes.Length -gt 2097152) {
             return ''
         }
@@ -217,36 +257,141 @@ function Get-ThumbnailDataUrl($thumbRef) {
             $ctype = 'image/webp'
         } elseif ($bytes[0] -eq 0x47 -and $bytes[1] -eq 0x49 -and $bytes[2] -eq 0x46 -and $bytes[3] -eq 0x38) {
             $ctype = 'image/gif'
+        } elseif ($bytes[0] -eq 0x42 -and $bytes[1] -eq 0x4D) {
+            $ctype = 'image/bmp'
         }
         return ('data:' + $ctype + ';base64,' + [Convert]::ToBase64String($bytes))
     } catch {
         return ''
+    } finally {
+        if ($null -ne $ms) { try { $ms.Dispose() } catch {} }
+        if ($null -ne $netStream) { try { $netStream.Dispose() } catch {} }
+        if ($null -ne $stream) {
+            try {
+                if ($stream -is [System.IDisposable]) {
+                    [void][System.IDisposable].GetMethod('Dispose').Invoke($stream, $null)
+                }
+            } catch {}
+        }
     }
+}
+
+function Get-BrowserLocalizedTitle([string]$sourceId, [string]$rawTitle) {
+    $procName = switch ($sourceId) {
+        'edge' { 'msedge' }
+        'chrome' { 'chrome' }
+        'firefox' { 'firefox' }
+        'brave' { 'brave' }
+        default { '' }
+    }
+    if (-not $procName) { return $null }
+    try {
+        $wins = @(Get-Process -Name $procName -ErrorAction SilentlyContinue | Where-Object { -not [string]::IsNullOrWhiteSpace($_.MainWindowTitle) })
+        if ($wins.Count -eq 0) { return $null }
+
+        $ytMusicCand = ''
+        $matchedRawTitle = $false
+        $matchedYtMusic = $false
+        foreach ($w in $wins) {
+            $wt = $w.MainWindowTitle.Trim()
+            if ($rawTitle -and $wt.IndexOf($rawTitle, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $matchedRawTitle = $true
+                if ($wt -match 'YouTube Music') { $matchedYtMusic = $true }
+            }
+            if (-not $ytMusicCand -and $wt -match '^(.+?)\s*[\|\-\u2013\u2014]\s*YouTube Music(?:\s|$)') {
+                $cand = $Matches[1].Trim()
+                if ($cand.Length -gt 0 -and $cand.Length -le 120 -and $cand -match '[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]') {
+                    $ytMusicCand = $cand
+                }
+            }
+        }
+        if ($matchedRawTitle) {
+            return @{ title = $rawTitle; isYtMusic = $matchedYtMusic; matched = $true }
+        }
+        if ($ytMusicCand) {
+            return @{ title = $ytMusicCand; isYtMusic = $true; matched = $true }
+        }
+    } catch {}
+    return $null
+}
+
+function Reset-SmtcManager {
+    $script:mgr = $null
+    $script:mgrRetryAfter = [DateTime]::MinValue
+    $script:mgrRetryDelaySec = 3
+}
+
+function Get-SessionStatusSafe($s) {
+    try {
+        $pb = $s.GetPlaybackInfo()
+        if ($null -ne $pb) { return [string]$pb.PlaybackStatus }
+    } catch {}
+    return ''
 }
 
 function Get-BestSession($mgr) {
     if ($null -eq $mgr) { return $null }
     try {
-        $sessions = $mgr.GetSessions()
-        if ($null -ne $sessions -and $sessions.Count -gt 0) {
+        $sessions = @($mgr.GetSessions())
+        $cur = $null
+        try { $cur = $mgr.GetCurrentSession() } catch {}
+        $curStatus = if ($null -ne $cur) { Get-SessionStatusSafe $cur } else { '' }
+        $curAppId = ''
+        if ($null -ne $cur) {
+            try { $curAppId = [string]$cur.SourceAppUserModelId } catch {}
+        }
+
+        if ($sessions.Count -gt 0) {
+            $playingMatch = $null
+            $firstPlaying = $null
+            $pausedMatch = $null
+            $firstPaused = $null
+            $firstOpen = $null
             foreach ($s in $sessions) {
-                $pb = $s.GetPlaybackInfo()
-                if ($null -ne $pb -and [string]$pb.PlaybackStatus -eq 'Playing') {
-                    return $s
+                if ($null -eq $s) { continue }
+                $st = Get-SessionStatusSafe $s
+                if ([string]::IsNullOrEmpty($st) -or $st -eq 'Closed') { continue }
+                $aid = ''
+                try { $aid = [string]$s.SourceAppUserModelId } catch { continue }
+                if ($null -eq $firstOpen) { $firstOpen = $s }
+                if ($st -eq 'Playing') {
+                    if ($null -eq $firstPlaying) { $firstPlaying = $s }
+                    if ($script:lastSessionAppId -and $aid -eq $script:lastSessionAppId -and $null -eq $playingMatch) {
+                        $playingMatch = $s
+                    }
+                } elseif ($st -eq 'Paused') {
+                    if ($null -eq $firstPaused) { $firstPaused = $s }
+                    if ($script:lastSessionAppId -and $aid -eq $script:lastSessionAppId -and $null -eq $pausedMatch) {
+                        $pausedMatch = $s
+                    }
                 }
             }
+            # Prefer OS current session when it is Playing (avoids picking a stale same-browser tab)
+            if ($curStatus -eq 'Playing' -and ($null -eq $playingMatch -or ($script:lastSessionAppId -and $curAppId -eq $script:lastSessionAppId))) {
+                return $cur
+            }
+            if ($null -ne $playingMatch) { return $playingMatch }
+            if ($null -ne $firstPlaying) { return $firstPlaying }
+            # Prefer OS current session when Paused over an arbitrary stopped/zombie session
+            if ($curStatus -eq 'Paused') { return $cur }
+            if ($null -ne $pausedMatch) { return $pausedMatch }
+            if ($null -ne $firstPaused) { return $firstPaused }
+            if ($null -ne $cur -and $curStatus -ne 'Closed') { return $cur }
+            if ($null -ne $firstOpen) { return $firstOpen }
         }
-        $cur = $mgr.GetCurrentSession()
-        if ($null -ne $cur) { return $cur }
-        if ($null -ne $sessions -and $sessions.Count -gt 0) { return $sessions[0] }
-    } catch {}
+        if ($null -ne $cur -and $curStatus -ne 'Closed') { return $cur }
+        if ($sessions.Count -gt 0) { return $sessions[0] }
+    } catch {
+        # WinRT SessionManager COM proxy went stale (e.g. sleep/wake or Explorer/AudioSvc restart) -> force re-acquire
+        Reset-SmtcManager
+    }
     return $null
 }
 
 function Get-LegacyDesktopPlayerFallback() {
     foreach ($pair in @(
-        @('cloudmusic', '網易雲音樂'),
-        @('QQMusic', 'QQ 音樂')
+        @('cloudmusic', 'netease', 'NetEase Cloud Music'),
+        @('QQMusic', 'qqmusic', 'QQ Music')
     )) {
         $proc = Get-Process -Name $pair[0] -ErrorAction SilentlyContinue | Where-Object { -not [string]::IsNullOrWhiteSpace($_.MainWindowTitle) } | Select-Object -First 1
         if ($null -ne $proc) {
@@ -256,7 +401,8 @@ function Get-LegacyDesktopPlayerFallback() {
                 return @{
                     active = $true
                     status = 'Playing'
-                    source = $pair[1]
+                    sourceId = $pair[1]
+                    source = $pair[2]
                     appId = $pair[0]
                     title = $parts[0].Trim()
                     artist = $parts[1].Trim()
@@ -278,7 +424,28 @@ function Get-LegacyDesktopPlayerFallback() {
     return $null
 }
 
-$mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]) 3000
+[SmtcStdinHost]::EnableDpiAwareness()
+
+$script:mgr = $null
+$script:mgrRetryAfter = [DateTime]::MinValue
+$script:mgrRetryDelaySec = 3
+
+function Ensure-SmtcManager($force = $false) {
+    if ($null -ne $script:mgr) { return $script:mgr }
+    $now = [DateTime]::UtcNow
+    if (-not $force -and $now -lt $script:mgrRetryAfter) { return $null }
+    $script:mgr = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]) 3000
+    if ($null -ne $script:mgr) {
+        $script:mgrRetryDelaySec = 3
+        $script:mgrRetryAfter = [DateTime]::MinValue
+    } else {
+        $script:mgrRetryAfter = $now.AddSeconds($script:mgrRetryDelaySec)
+        $script:mgrRetryDelaySec = [math]::Min(60, $script:mgrRetryDelaySec * 2)
+    }
+    return $script:mgr
+}
+
+$null = Ensure-SmtcManager $true
 
 $parentPid = 0
 if ($args.Count -ge 1) {
@@ -286,9 +453,13 @@ if ($args.Count -ge 1) {
 }
 
 $script:lastTrackKey = ''
+$script:lastSessionAppId = ''
 $script:cachedCover = ''
 $script:coverRetries = 0
 $script:lastSignature = ''
+$script:localizedTitleCache = @{}
+$script:lastTitleProbeKey = ''
+$script:lastTitleProbeAt = [DateTime]::MinValue
 $script:lastFullscreen = $false
 $script:smtcEnabled = $true
 $script:isPlayingNow = $false
@@ -313,7 +484,8 @@ function Emit-FullscreenIfChanged($force = $false) {
 
 function Emit-State($forceEmit = $false) {
     if (-not $script:smtcEnabled) { return }
-    $session = Get-BestSession $mgr
+    $mgrNow = Ensure-SmtcManager $false
+    $session = Get-BestSession $mgrNow
     if ($null -eq $session) {
         $fb = Get-LegacyDesktopPlayerFallback
         if ($null -ne $fb) {
@@ -344,16 +516,40 @@ function Emit-State($forceEmit = $false) {
         $status = if ($null -ne $pb) { [string]$pb.PlaybackStatus } else { 'Stopped' }
         $script:isPlayingNow = ($status -eq 'Playing')
         $appId = [string]$session.SourceAppUserModelId
-        $source = Get-FriendlyAppName $appId
+        $srcInfo = Get-MediaSourceInfo $appId
+        $sourceId = [string]$srcInfo.id
+        $source = [string]$srcInfo.label
         $props = Await-WinRT ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties]) 1500
-        $title = if ($null -ne $props -and $null -ne $props.Title) { $props.Title.Trim() } else { '' }
+        $rawTitle = if ($null -ne $props -and $null -ne $props.Title) { $props.Title.Trim() } else { '' }
+        $title = $rawTitle
         $artist = if ($null -ne $props -and $null -ne $props.Artist) { $props.Artist.Trim() } else { '' }
         $album = if ($null -ne $props -and $null -ne $props.AlbumTitle) { $props.AlbumTitle.Trim() } else { '' }
+        $trackKey = $appId + '|' + $rawTitle + '|' + $artist
 
-        if ($source -match 'Chrome|Edge|Firefox|Brave') {
-            $combined = ($title + ' ' + $artist + ' ' + $album).ToLowerInvariant()
-            if ($combined -match 'bilibili|哔哩哔哩') { $source = 'Bilibili' }
-            elseif ($combined -match 'youtube music') { $source = 'YouTube Music' }
+        if ($sourceId -eq 'chrome' -or $sourceId -eq 'edge' -or $sourceId -eq 'firefox' -or $sourceId -eq 'brave') {
+            $combined = ($rawTitle + ' ' + $artist + ' ' + $album).ToLowerInvariant()
+            if ($combined -match 'bilibili|哔哩哔哩') { $sourceId = 'bilibili'; $source = 'Bilibili' }
+            elseif ($combined -match 'youtube music') { $sourceId = 'ytmusic'; $source = 'YouTube Music' }
+            elseif ($rawTitle.Length -gt 0 -and $rawTitle -notmatch '[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]') {
+                if ($script:localizedTitleCache.ContainsKey($trackKey)) {
+                    $cachedLoc = $script:localizedTitleCache[$trackKey]
+                    $title = [string]$cachedLoc.title
+                    if ($cachedLoc.isYtMusic) { $sourceId = 'ytmusic'; $source = 'YouTube Music' }
+                } else {
+                    $nowProbe = [DateTime]::UtcNow
+                    if ($trackKey -ne $script:lastTitleProbeKey -or ($nowProbe - $script:lastTitleProbeAt).TotalSeconds -ge 3) {
+                        $script:lastTitleProbeKey = $trackKey
+                        $script:lastTitleProbeAt = $nowProbe
+                        $locRes = Get-BrowserLocalizedTitle $sourceId $rawTitle
+                        if ($null -ne $locRes -and $locRes.matched) {
+                            if ($script:localizedTitleCache.Count -ge 32) { $script:localizedTitleCache.Clear() }
+                            $script:localizedTitleCache[$trackKey] = $locRes
+                            $title = [string]$locRes.title
+                            if ($locRes.isYtMusic) { $sourceId = 'ytmusic'; $source = 'YouTube Music' }
+                        }
+                    }
+                }
+            }
         }
 
         $tl = $session.GetTimelineProperties()
@@ -383,10 +579,11 @@ function Emit-State($forceEmit = $false) {
         $canRepeat = if ($null -ne $controls) { [bool]$controls.IsRepeatEnabled } else { $false }
         $canPrev = if ($null -ne $controls) { [bool]$controls.IsPreviousEnabled } else { $true }
         $canNext = if ($null -ne $controls) { [bool]$controls.IsNextEnabled } else { $true }
-        $canToggle = if ($null -ne $controls) { [bool]$controls.IsPlayPauseToggleEnabled } else { $true }
+        $canToggle = if ($null -ne $controls) {
+            ([bool]$controls.IsPlayPauseToggleEnabled -or [bool]$controls.IsPauseEnabled -or [bool]$controls.IsPlayEnabled -or ($status -eq 'Playing' -and [bool]$controls.IsStopEnabled))
+        } else { $true }
         $canSeek = if ($null -ne $controls) { ([bool]$controls.IsPlaybackPositionEnabled -and $hasTl) } else { $hasTl }
 
-        $trackKey = $appId + '|' + $title + '|' + $artist
         $coverOut = $null
         if ($trackKey -ne $script:lastTrackKey) {
             $script:lastTrackKey = $trackKey
@@ -403,7 +600,10 @@ function Emit-State($forceEmit = $false) {
         }
 
         $activeFlag = ($title.Length -gt 0 -and ($status -eq 'Playing' -or $status -eq 'Paused'))
-        $sig = "$activeFlag|$status|$trackKey|$repeatMode|$([math]::Round($dur))"
+        if ($activeFlag -and -not [string]::IsNullOrEmpty($appId)) {
+            $script:lastSessionAppId = $appId
+        }
+        $sig = "$activeFlag|$status|$trackKey|$title|$repeatMode|$([math]::Round($dur))"
         # While Playing, emit regularly so seek/timeline stay synced; while Paused/Stopped, deduplicate!
         if (-not $forceEmit -and $null -eq $coverOut -and $status -ne 'Playing' -and $sig -eq $script:lastSignature) {
             return
@@ -414,6 +614,7 @@ function Emit-State($forceEmit = $false) {
             kind = 'media'
             active = $activeFlag
             status = $status
+            sourceId = $sourceId
             source = $source
             appId = $appId
             title = $title
@@ -447,6 +648,97 @@ function Emit-State($forceEmit = $false) {
     }
 }
 
+function Test-SessionAtTarget($session, [bool]$wantPause) {
+    try {
+        $pbNow = $session.GetPlaybackInfo()
+        $stNow = if ($null -ne $pbNow) { [string]$pbNow.PlaybackStatus } else { '' }
+        if ($wantPause) { return ($stNow -ne 'Playing') }
+        return ($stNow -eq 'Playing')
+    } catch {
+        return $false
+    }
+}
+
+function Wait-SessionStatusTarget($session, [bool]$wantPause, [int]$maxChecks = 12) {
+    for ($w = 0; $w -lt $maxChecks; $w++) {
+        Start-Sleep -Milliseconds 45
+        if (Test-SessionAtTarget $session $wantPause) { return $true }
+    }
+    return $false
+}
+
+function Invoke-PlayPauseCommand([string]$cmd, $session) {
+    if ($null -eq $session) {
+        [SmtcStdinHost]::SendMediaKey(0xB3)
+        Start-Sleep -Milliseconds 120
+        return
+    }
+    $pbBefore = $null
+    try {
+        $pbBefore = $session.GetPlaybackInfo()
+    } catch {
+        # Disposed/stale session proxy: fall back to hardware media key instead of silently aborting
+        [SmtcStdinHost]::SendMediaKey(0xB3)
+        Start-Sleep -Milliseconds 120
+        return
+    }
+    $beforeStatus = if ($null -ne $pbBefore) { [string]$pbBefore.PlaybackStatus } else { '' }
+    $controls = if ($null -ne $pbBefore) { $pbBefore.Controls } else { $null }
+
+    # Explicit pause/play commands are idempotent: never invert an already-satisfied state
+    if ($cmd -eq 'pause' -and $beforeStatus -ne 'Playing') { return }
+    if ($cmd -eq 'play' -and $beforeStatus -eq 'Playing') { return }
+
+    $wantPause = ($cmd -eq 'pause') -or ($cmd -eq 'toggle' -and $beforeStatus -eq 'Playing')
+
+    # 1) Prefer explicit TryPauseAsync / TryPlayAsync when enabled (most reliable for Chromium/Edge & modern apps)
+    $triedExplicit = $false
+    if ($wantPause) {
+        if ($null -eq $controls -or [bool]$controls.IsPauseEnabled) {
+            $triedExplicit = $true
+            try {
+                $ret = Await-WinRT ($session.TryPauseAsync()) ([bool]) 1200
+                if ($ret -eq $true -and (Wait-SessionStatusTarget $session $true 12)) { return }
+            } catch {}
+        }
+    } else {
+        if ($null -eq $controls -or [bool]$controls.IsPlayEnabled) {
+            $triedExplicit = $true
+            try {
+                $ret = Await-WinRT ($session.TryPlayAsync()) ([bool]) 1200
+                if ($ret -eq $true -and (Wait-SessionStatusTarget $session $false 12)) { return }
+            } catch {}
+        }
+    }
+
+    # Re-check before fallback to prevent double-toggling slow web players
+    if (Test-SessionAtTarget $session $wantPause) { return }
+
+    # 2) Fallback to TryTogglePlayPauseAsync (also attempted when explicit play/pause was disabled by a sleeping tab)
+    if ($null -eq $controls -or [bool]$controls.IsPlayPauseToggleEnabled -or (-not $triedExplicit)) {
+        try {
+            $ret2 = Await-WinRT ($session.TryTogglePlayPauseAsync()) ([bool]) 1200
+            if ($ret2 -eq $true -and (Wait-SessionStatusTarget $session $wantPause 10)) { return }
+        } catch {}
+    }
+
+    if (Test-SessionAtTarget $session $wantPause) { return }
+
+    # 3) Live-stream stop fallback (only when pause & toggle are both unsupported)
+    if ($wantPause -and $null -ne $controls -and [bool]$controls.IsStopEnabled -and (-not [bool]$controls.IsPauseEnabled) -and (-not [bool]$controls.IsPlayPauseToggleEnabled)) {
+        try {
+            $retStop = Await-WinRT ($session.TryStopAsync()) ([bool]) 1200
+            if ($retStop -eq $true -and (Wait-SessionStatusTarget $session $true 8)) { return }
+        } catch {}
+    }
+
+    if (Test-SessionAtTarget $session $wantPause) { return }
+
+    # 4) Final OS hardware media key fallback (VK_MEDIA_PLAY_PAUSE)
+    [SmtcStdinHost]::SendMediaKey(0xB3)
+    $null = Wait-SessionStatusTarget $session $wantPause 8
+}
+
 function Handle-Command([string]$cmd) {
     if ([string]::IsNullOrWhiteSpace($cmd)) { return $true }
     $c = $cmd.Trim().ToLowerInvariant()
@@ -459,6 +751,13 @@ function Handle-Command([string]$cmd) {
     }
     if ($c -eq 'smtc:off') {
         $script:smtcEnabled = $false
+        return $true
+    }
+    if ($c -eq 'smtc:refresh') {
+        Reset-SmtcManager
+        $script:lastSignature = ''
+        $null = Ensure-SmtcManager $true
+        Emit-State $true
         return $true
     }
     if ($c -eq 'vol:up') {
@@ -488,9 +787,15 @@ function Handle-Command([string]$cmd) {
         return $true
     }
 
-    $session = Get-BestSession $mgr
+    $mgrNow = Ensure-SmtcManager $true
+    $session = Get-BestSession $mgrNow
+    if ($null -eq $session -and $null -eq $script:mgr) {
+        # Manager was just invalidated due to a stale COM error; immediately re-acquire once
+        $mgrNow = Ensure-SmtcManager $true
+        $session = Get-BestSession $mgrNow
+    }
     if ($null -eq $session) {
-        if ($c -eq 'toggle') { [SmtcStdinHost]::SendMediaKey(0xB3) }
+        if ($c -eq 'toggle' -or $c -eq 'pause' -or $c -eq 'play') { [SmtcStdinHost]::SendMediaKey(0xB3) }
         elseif ($c -eq 'next') { [SmtcStdinHost]::SendMediaKey(0xB0) }
         elseif ($c -eq 'prev') { [SmtcStdinHost]::SendMediaKey(0xB1) }
         Start-Sleep -Milliseconds 120
@@ -498,12 +803,14 @@ function Handle-Command([string]$cmd) {
         return $true
     }
     try {
-        if ($c -eq 'toggle') {
-            $null = Await-WinRT ($session.TryTogglePlayPauseAsync()) ([bool]) 1200
+        if ($c -eq 'toggle' -or $c -eq 'pause' -or $c -eq 'play') {
+            Invoke-PlayPauseCommand $c $session
         } elseif ($c -eq 'next') {
-            $null = Await-WinRT ($session.TrySkipNextAsync()) ([bool]) 1200
+            $okNext = Await-WinRT ($session.TrySkipNextAsync()) ([bool]) 1200
+            if ($okNext -ne $true) { [SmtcStdinHost]::SendMediaKey(0xB0) }
         } elseif ($c -eq 'prev') {
-            $null = Await-WinRT ($session.TrySkipPreviousAsync()) ([bool]) 1200
+            $okPrev = Await-WinRT ($session.TrySkipPreviousAsync()) ([bool]) 1200
+            if ($okPrev -ne $true) { [SmtcStdinHost]::SendMediaKey(0xB1) }
         } elseif ($c -eq 'repeat') {
             $pb = $session.GetPlaybackInfo()
             $curMode = if ($null -ne $pb -and $null -ne $pb.AutoRepeatMode) { [string]$pb.AutoRepeatMode } else { 'None' }
@@ -526,8 +833,13 @@ function Handle-Command([string]$cmd) {
             }
         }
         Start-Sleep -Milliseconds 120
+    } catch {
+        if ($c -eq 'toggle' -or $c -eq 'pause' -or $c -eq 'play') {
+            [SmtcStdinHost]::SendMediaKey(0xB3)
+        }
+    } finally {
         Emit-State $true
-    } catch {}
+    }
     return $true
 }
 
@@ -539,9 +851,50 @@ $running = $true
 $cmdLine = $null
 $lastGcTime = [DateTime]::UtcNow
 while ($running) {
+    $pendingCmds = New-Object System.Collections.Generic.List[string]
     while ([SmtcStdinHost]::Queue.TryDequeue([ref]$cmdLine)) {
-        $running = Handle-Command $cmdLine
-        if (-not $running) { break }
+        $pendingCmds.Add($cmdLine)
+    }
+    if ($pendingCmds.Count -gt 0) {
+        $latestSeek = $null
+        $latestFsBounds = $null
+        $filteredCmds = New-Object System.Collections.Generic.List[string]
+        foreach ($rawItem in $pendingCmds) {
+            if ([string]::IsNullOrWhiteSpace($rawItem)) { continue }
+            $trimLow = $rawItem.Trim().ToLowerInvariant()
+            if ($trimLow -eq 'quit' -or $trimLow -eq 'exit') {
+                $running = $false
+                break
+            }
+            if ($trimLow.StartsWith('seek:')) {
+                $latestSeek = $rawItem
+            } elseif ($trimLow.StartsWith('fsbounds:')) {
+                $latestFsBounds = $rawItem
+            } else {
+                if ($trimLow -eq 'next' -or $trimLow -eq 'prev') {
+                    # Track switch invalidates any earlier pending seek in the same batch
+                    $latestSeek = $null
+                }
+                if (($trimLow -eq 'pause' -or $trimLow -eq 'play') -and $filteredCmds.Count -gt 0 -and $filteredCmds[$filteredCmds.Count - 1].Trim().ToLowerInvariant() -eq $trimLow) {
+                    continue
+                }
+                $filteredCmds.Add($rawItem)
+            }
+        }
+        if ($running) {
+            if ($null -ne $latestFsBounds) {
+                $running = Handle-Command $latestFsBounds
+            }
+            if ($running) {
+                foreach ($cItem in $filteredCmds) {
+                    $running = Handle-Command $cItem
+                    if (-not $running) { break }
+                }
+            }
+            if ($running -and $null -ne $latestSeek) {
+                $running = Handle-Command $latestSeek
+            }
+        }
     }
     if (-not $running -or [SmtcStdinHost]::Eof) {
         break

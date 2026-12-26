@@ -1,9 +1,11 @@
 {
   "id": "quick_links",
   "name": "極簡快捷書籤",
+  "nameKey": "plugins.quick_links.name",
   "version": "1.0.0",
   "author": "Chibi Engine",
   "description": "在桌寵旁放一條輕量網站按鈕列，一鍵直達常用網站（支援自訂名稱與網址）",
+  "descriptionKey": "plugins.quick_links.description",
   "category": "widget",
   "icon": "link",
   "entry": "index.js",
@@ -11,14 +13,18 @@
     {
       "key": "title",
       "label": "膠囊名稱",
+      "labelKey": "plugins.quick_links.fieldTitleLabel",
       "type": "text",
-      "default": "常用傳送門"
+      "default": "常用傳送門",
+      "defaultKey": "plugins.quick_links.fieldTitleDefault"
     },
     {
       "key": "linksText",
       "label": "書籤清單（每行一筆：名稱 | 網址）",
+      "labelKey": "plugins.quick_links.fieldLinksLabel",
       "type": "textarea",
-      "default": "GitHub | https://github.com\nYouTube | https://www.youtube.com\nB站 | https://www.bilibili.com\nGoogle | https://www.google.com"
+      "default": "GitHub | https://github.com\nYouTube | https://www.youtube.com\nB站 | https://www.bilibili.com\nGoogle | https://www.google.com",
+      "defaultKey": "plugins.quick_links.fieldLinksDefault"
     }
   ]
 }

@@ -11,14 +11,36 @@ function getLoginLaunchConfig(_portableRoot, _appPath, execPath) {
   return { path: execPath, args: [] };
 }
 
-function createDesktopShortcut({ portableRoot }) {
+function shSingleQuote(str) {
+  return "'" + String(str || '').replace(/'/g, "'\"'\"'") + "'";
+}
+
+function createDesktopShortcut({ portableRoot, appDir, appPath, execPath }) {
   return new Promise((resolve) => {
     try {
       const desktop = path.join(os.homedir(), 'Desktop');
       if (!fs.existsSync(desktop)) return resolve(false);
       const cmdPath = path.join(desktop, 'Chibi Desktop Pet.command');
-      const escaped = String(portableRoot).replace(/"/g, '\\"');
-      const script = `#!/bin/bash\ncd "${escaped}" && npm start >/dev/null 2>&1 &\n`;
+      const workDir = portableRoot || appDir || os.homedir();
+      let launchCmd = '';
+      if (execPath) {
+        const bundleMatch = String(execPath).match(/^(.+?\.app)\/Contents\/MacOS\/[^/]+$/);
+        const isPackagedBundle = Boolean(
+          bundleMatch &&
+          appPath &&
+          path.resolve(appPath).startsWith(path.resolve(bundleMatch[1]) + path.sep)
+        );
+        if (isPackagedBundle) {
+          launchCmd = `open -a ${shSingleQuote(bundleMatch[1])}`;
+        } else if (appPath) {
+          launchCmd = `nohup ${shSingleQuote(execPath)} ${shSingleQuote(appPath)} >/dev/null 2>&1 &`;
+        } else {
+          launchCmd = `nohup ${shSingleQuote(execPath)} >/dev/null 2>&1 &`;
+        }
+      } else {
+        launchCmd = 'nohup npm start >/dev/null 2>&1 &';
+      }
+      const script = `#!/bin/bash\ncd ${shSingleQuote(workDir)} || exit 1\n${launchCmd}\n`;
       fs.writeFileSync(cmdPath, script, { mode: 0o755 });
       resolve(true);
     } catch (_) {
@@ -28,63 +50,77 @@ function createDesktopShortcut({ portableRoot }) {
 }
 
 const MAC_MEDIA_POLL_SCRIPT = `
-set outStr to ""
-if application "Spotify" is running then
-  tell application "Spotify"
-    set st to player state as string
-    if st is "playing" or st is "paused" then
-      set tName to name of current track
-      set tArt to artist of current track
-      set tAlb to album of current track
-      set tPos to player position
-      set tDur to (duration of current track) / 1000
-      return "Spotify||" & st & "||" & tName & "||" & tArt & "||" & tAlb & "||" & tPos & "||" & tDur
-    end if
-  end tell
-end if
-if application "Music" is running then
-  tell application "Music"
-    set st to player state as string
-    if st is "playing" or st is "paused" then
-      set tName to name of current track
-      set tArt to artist of current track
-      set tAlb to album of current track
-      set tPos to player position
-      set tDur to duration of current track
-      return "Apple Music||" & st & "||" & tName & "||" & tArt & "||" & tAlb & "||" & tPos & "||" & tDur
-    end if
-  end tell
-end if
+set sep to ASCII character 31
+try
+  if application "Spotify" is running then
+    tell application "Spotify"
+      set st to player state as string
+      if st is "playing" or st is "paused" then
+        set tName to name of current track
+        set tArt to artist of current track
+        set tAlb to album of current track
+        set tPos to player position
+        set tDur to (duration of current track) / 1000
+        return "Spotify" & sep & st & sep & tName & sep & tArt & sep & tAlb & sep & tPos & sep & tDur
+      end if
+    end tell
+  end if
+end try
+try
+  if application "Music" is running then
+    tell application "Music"
+      set st to player state as string
+      if st is "playing" or st is "paused" then
+        set tName to name of current track
+        set tArt to artist of current track
+        set tAlb to album of current track
+        set tPos to player position
+        set tDur to duration of current track
+        return "Apple Music" & sep & st & sep & tName & sep & tArt & sep & tAlb & sep & tPos & sep & tDur
+      end if
+    end tell
+  end if
+end try
 return ""
 `;
 
 function createMediaBridge(_appDir, { onMessage }) {
   let stopped = false;
+  let smtcEnabled = true;
+  let inFlight = false;
   let lastPlayer = '';
   let lastKey = '';
+  let cmdPollTimer = null;
 
   const poll = () => {
-    if (stopped) return;
+    if (stopped || !smtcEnabled || inFlight) return;
+    inFlight = true;
     execFile('osascript', ['-e', MAC_MEDIA_POLL_SCRIPT], { timeout: 2500 }, (err, stdout) => {
-      if (stopped) return;
-      if (err || !stdout || !stdout.trim()) {
+      inFlight = false;
+      if (stopped || !smtcEnabled) return;
+      const raw = String(stdout || '').replace(/\r?\n$/, '');
+      if (err || !raw) {
         if (lastKey) {
           lastKey = '';
-          if (onMessage) onMessage({ type: 'media', active: false });
+          if (onMessage) onMessage({ kind: 'media', active: false, status: 'Stopped', title: '', artist: '', source: '', cover: '' });
         }
         return;
       }
-      const parts = stdout.trim().split('||');
+      const parts = raw.split('\x1f');
       if (parts.length < 7) return;
       const [source, rawState, title, artist, album, posStr, durStr] = parts;
       lastPlayer = source === 'Spotify' ? 'Spotify' : 'Music';
       const status = rawState.toLowerCase() === 'playing' ? 'Playing' : 'Paused';
-      const position = Math.max(0, Number(posStr) || 0);
-      const duration = Math.max(0, Number(durStr) || 0);
+      const parseLocaleNum = (s) => {
+        const n = Number(String(s || '').trim().replace(',', '.'));
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      };
+      const position = parseLocaleNum(posStr);
+      const duration = parseLocaleNum(durStr);
       lastKey = `${source}|${title}|${artist}`;
       if (onMessage) {
         onMessage({
-          type: 'media',
+          kind: 'media',
           active: true,
           status,
           source,
@@ -108,15 +144,44 @@ function createMediaBridge(_appDir, { onMessage }) {
   };
 
   const timer = setInterval(poll, 1600);
-  setTimeout(poll, 350);
+  const initialTimer = setTimeout(poll, 350);
+
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+    clearTimeout(initialTimer);
+    if (cmdPollTimer) {
+      clearTimeout(cmdPollTimer);
+      cmdPollTimer = null;
+    }
+  };
 
   return {
     sendCommand(rawCmd) {
       if (stopped) return false;
-      const appName = lastPlayer || 'Music';
       const cmd = String(rawCmd || '').trim();
+      if (cmd === 'quit' || cmd === 'exit') {
+        stop();
+        return true;
+      }
+      if (cmd === 'smtc:off') {
+        smtcEnabled = false;
+        if (cmdPollTimer) {
+          clearTimeout(cmdPollTimer);
+          cmdPollTimer = null;
+        }
+        return true;
+      }
+      if (cmd === 'smtc:on' || cmd === 'smtc:refresh') {
+        smtcEnabled = true;
+        poll();
+        return true;
+      }
+      const appName = lastPlayer || 'Music';
       let asCmd = '';
       if (cmd === 'toggle') asCmd = `tell application "${appName}" to playpause`;
+      else if (cmd === 'pause') asCmd = `tell application "${appName}" to pause`;
+      else if (cmd === 'play') asCmd = `tell application "${appName}" to play`;
       else if (cmd === 'next') asCmd = `tell application "${appName}" to next track`;
       else if (cmd === 'prev') asCmd = `tell application "${appName}" to previous track`;
       else if (cmd.startsWith('seek:')) {
@@ -124,24 +189,34 @@ function createMediaBridge(_appDir, { onMessage }) {
         if (Number.isFinite(sec) && sec >= 0) {
           asCmd = `tell application "${appName}" to set player position to ${sec.toFixed(2)}`;
         }
-      } else if (cmd === 'vol_up') {
+      } else if (cmd === 'vol:up' || cmd === 'vol_up') {
         asCmd = 'set volume output volume ((output volume of (get volume settings)) + 6)';
-      } else if (cmd === 'vol_down') {
+      } else if (cmd === 'vol:down' || cmd === 'vol_down') {
         asCmd = 'set volume output volume ((output volume of (get volume settings)) - 6)';
-      } else if (cmd === 'vol_mute') {
+      } else if (cmd === 'vol:mute' || cmd === 'vol_mute') {
         asCmd = 'set volume output muted (not (output muted of (get volume settings)))';
       }
       if (!asCmd) return false;
       execFile('osascript', ['-e', asCmd], { timeout: 2000 }, () => {
-        setTimeout(poll, 220);
+        if (stopped || !smtcEnabled) return;
+        if (cmdPollTimer) clearTimeout(cmdPollTimer);
+        cmdPollTimer = setTimeout(() => {
+          cmdPollTimer = null;
+          poll();
+        }, 220);
       });
       return true;
     },
-    stop() {
-      stopped = true;
-      clearInterval(timer);
-    },
+    stop,
   };
+}
+
+function translatePlatform(tFn, key, fallback) {
+  if (typeof tFn === 'function') {
+    const out = tFn(key);
+    if (typeof out === 'string' && out && out !== key) return out;
+  }
+  return fallback;
 }
 
 const MAC_VISION_OCR_SWIFT = `
@@ -153,7 +228,7 @@ guard CommandLine.arguments.count > 1 else { exit(1) }
 let path = CommandLine.arguments[1]
 guard let img = NSImage(contentsOfFile: path),
       let cgImg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-  print("{\\"ok\\":false,\\"error\\":\\"無法讀取截圖\\"}")
+  print("{\\"ok\\":false,\\"errorCode\\":\\"read_failed\\"}")
   exit(0)
 }
 let req = VNRecognizeTextRequest()
@@ -170,51 +245,183 @@ do {
     print(str)
   }
 } catch {
-  print("{\\"ok\\":false,\\"error\\":\\"macOS Vision OCR 失敗\\"}")
+  print("{\\"ok\\":false,\\"errorCode\\":\\"vision_failed\\"}")
 }
 `;
 
-function runNativeOcr(_appDir, pngPath) {
+function runNativeOcr(_appDir, pngPath, options = {}) {
+  const tFn = options && typeof options.t === 'function' ? options.t : null;
   return new Promise((resolve) => {
-    const tmpSwift = path.join(os.tmpdir(), 'chibi_mac_vision_ocr.swift');
+    const signal = options && options.signal ? options.signal : null;
+    if (signal && signal.aborted) {
+      return resolve({ ok: false, aborted: true, error: translatePlatform(tFn, 'platform.ocrErrDarwinAborted', '已取消 macOS Vision OCR') });
+    }
+    let tmpDir = '';
+    let tmpSwift = '';
     try {
-      fs.writeFileSync(tmpSwift, MAC_VISION_OCR_SWIFT, 'utf8');
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chibi-mac-ocr-'));
+      try {
+        fs.chmodSync(tmpDir, 0o700);
+      } catch (_) {}
+      tmpSwift = path.join(tmpDir, 'vision_ocr.swift');
+      fs.writeFileSync(tmpSwift, MAC_VISION_OCR_SWIFT, { encoding: 'utf8', mode: 0o600 });
     } catch (err) {
+      if (tmpDir) {
+        try {
+          fs.rmSync(tmpDir, { recursive: true, force: true });
+        } catch (_) {}
+      }
       return resolve({ ok: false, error: err.message });
     }
-    const proc = spawn('swift', [tmpSwift, pngPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+    let proc = null;
+    let settled = false;
+    let cancelling = false;
+    let cancelRes = null;
+    let cancelWaitTimer = null;
     let out = '';
     let err = '';
-    const timer = setTimeout(() => {
-      try {
-        proc.kill();
-      } catch (_) {}
-      resolve({ ok: false, error: 'macOS Vision OCR 逾時' });
-    }, 15000);
-    proc.stdout.on('data', (d) => (out += d.toString('utf8')));
-    proc.stderr.on('data', (d) => (err += d.toString('utf8')));
-    proc.on('close', () => {
+    const MAX_OCR_IO_CHARS = 256 * 1024;
+    const cleanup = () => {
+      if (tmpDir) {
+        const dirToRemove = tmpDir;
+        tmpDir = '';
+        try {
+          fs.rmSync(dirToRemove, { recursive: true, force: true });
+        } catch (_) {}
+      }
+    };
+    const finish = (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (cancelWaitTimer) {
+        clearTimeout(cancelWaitTimer);
+        cancelWaitTimer = null;
+      }
+      if (signal) {
+        try {
+          signal.removeEventListener('abort', onAbort);
+        } catch (_) {}
+      }
+      cleanup();
+      resolve(res);
+    };
+    const killAndFinish = (res) => {
+      if (settled || cancelling) return;
+      cancelling = true;
+      cancelRes = res;
       clearTimeout(timer);
       try {
+        if (proc && !proc.killed) proc.kill();
+      } catch (_) {}
+      if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+        finish(res);
+        return;
+      }
+      cancelWaitTimer = setTimeout(() => {
+        cancelWaitTimer = null;
+        finish(res);
+      }, 400);
+      if (cancelWaitTimer.unref) cancelWaitTimer.unref();
+    };
+    const onAbort = () => {
+      killAndFinish({ ok: false, aborted: true, error: translatePlatform(tFn, 'platform.ocrErrDarwinAborted', '已取消 macOS Vision OCR') });
+    };
+    const timer = setTimeout(() => {
+      killAndFinish({ ok: false, error: translatePlatform(tFn, 'platform.ocrErrDarwinTimeout', 'macOS Vision OCR 逾時') });
+    }, 15000);
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    try {
+      proc = spawn('swift', [tmpSwift, pngPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      return finish({ ok: false, error: e.message || translatePlatform(tFn, 'platform.ocrErrDarwinSpawnSwift', '啟動 swift 失敗') });
+    }
+    proc.stdout.setEncoding('utf8');
+    proc.stderr.setEncoding('utf8');
+    proc.stdout.on('data', (d) => {
+      if (out.length < MAX_OCR_IO_CHARS) out += d.slice(0, MAX_OCR_IO_CHARS - out.length);
+    });
+    proc.stderr.on('data', (d) => {
+      if (err.length < MAX_OCR_IO_CHARS) err += d.slice(0, MAX_OCR_IO_CHARS - err.length);
+    });
+    proc.on('close', () => {
+      if (cancelling) {
+        finish(cancelRes);
+        return;
+      }
+      try {
         const line = out.trim().split(/\r?\n/).pop() || '{}';
-        resolve(JSON.parse(line));
+        const parsed = JSON.parse(line);
+        if (parsed && !parsed.ok && parsed.errorCode) {
+          if (parsed.errorCode === 'read_failed') {
+            parsed.error = translatePlatform(tFn, 'platform.ocrErrDarwinReadFailed', '無法讀取截圖');
+          } else if (parsed.errorCode === 'vision_failed') {
+            parsed.error = translatePlatform(tFn, 'platform.ocrErrDarwinVisionFailed', 'macOS Vision OCR 失敗');
+          }
+        }
+        finish(parsed);
       } catch (_) {
-        resolve({ ok: false, error: err.trim() || 'macOS 需要安裝 Command Line Tools 才可使用離線 Vision OCR' });
+        finish({
+          ok: false,
+          error:
+            err.trim() ||
+            translatePlatform(tFn, 'platform.ocrErrDarwinNeedClt', 'macOS 需要安裝 Command Line Tools 才可使用離線 Vision OCR'),
+        });
       }
     });
     proc.on('error', () => {
-      clearTimeout(timer);
-      resolve({ ok: false, error: '找不到 swift 工具，請改用 AI 視覺解題或安裝 Xcode Command Line Tools' });
+      finish({
+        ok: false,
+        error: translatePlatform(
+          tFn,
+          'platform.ocrErrDarwinNoSwift',
+          '找不到 swift 工具，請改用 AI 視覺解題或安裝 Xcode Command Line Tools'
+        ),
+      });
     });
   });
 }
 
-function applyAlwaysOnTop(win, isPet) {
+function triggerSystemVolume(action) {
+  return new Promise((resolve) => {
+    let asCmd = '';
+    if (action === 'up') {
+      asCmd = 'set volume output volume ((output volume of (get volume settings)) + 6)';
+    } else if (action === 'down') {
+      asCmd = 'set volume output volume ((output volume of (get volume settings)) - 6)';
+    } else if (action === 'mute') {
+      asCmd = 'set volume output muted (not (output muted of (get volume settings)))';
+    }
+    if (!asCmd) return resolve(false);
+    execFile('osascript', ['-e', asCmd], { timeout: 2500 }, (err) => {
+      resolve(!err);
+    });
+  });
+}
+
+function getOcrLabel(tFn) {
+  return translatePlatform(tFn, 'platform.ocrLabelDarwin', 'macOS Vision OCR');
+}
+
+function getKeyEncryptionLabel(tFn) {
+  return translatePlatform(tFn, 'platform.keyEncryptionDarwin', '已透過 macOS 鑰匙圈（Keychain）加密保護');
+}
+
+function applyAlwaysOnTop(win, isPet = false, opts = {}) {
   if (!win || win.isDestroyed()) return;
   try {
     win.setAlwaysOnTop(true, isPet ? 'screen-saver' : 'floating');
-    if (isPet && typeof win.setVisibleOnAllWorkspaces === 'function') {
-      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    if (
+      isPet &&
+      opts &&
+      typeof opts.visibleOnFullScreen === 'boolean' &&
+      typeof win.setVisibleOnAllWorkspaces === 'function'
+    ) {
+      win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: opts.visibleOnFullScreen });
     }
   } catch (_) {}
 }
@@ -222,12 +429,15 @@ function applyAlwaysOnTop(win, isPet) {
 module.exports = {
   platformName: 'darwin',
   ocrLabel: 'macOS Vision OCR',
+  getOcrLabel,
   windowIconFile: 'app_icon.png',
   keyEncryptionLabel: '已透過 macOS 鑰匙圈（Keychain）加密保護',
+  getKeyEncryptionLabel,
   supportsDesktopShortcut: true,
   getLoginLaunchConfig,
   createDesktopShortcut,
   createMediaBridge,
   runNativeOcr,
+  triggerSystemVolume,
   applyAlwaysOnTop,
 };

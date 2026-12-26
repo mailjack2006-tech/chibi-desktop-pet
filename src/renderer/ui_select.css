@@ -1,0 +1,208 @@
+/* Shared Base-Select & Theme Color-Scheme Stylesheet (P-14)
+ * Loaded by chat.html, control_center.html, and rig_studio.html.
+ * Unifies:
+ *  - Light/dark color-scheme across built-in themes (custom themes set via ChibiTheme)
+ *  - Modern `appearance: base-select` popover styling across all windows
+ *  - Single-line overflow/truncation guard with right-edge fade overlay
+ *  - High-contrast `:focus-visible` focus rings on both trigger and options
+ */
+
+:root,
+html[data-theme="ios-light"],
+html[data-theme="warm-editorial"] {
+  color-scheme: light;
+}
+
+html[data-theme="ios-dark"] {
+  color-scheme: dark;
+}
+
+select,
+select::picker(select) {
+  appearance: base-select;
+}
+
+select {
+  --chibi-select-bg: var(--input-bg, var(--bg));
+  --chibi-select-ink: var(--ink, var(--ink-main));
+  --chibi-select-muted: var(--ink-muted, var(--ink-mute));
+  --chibi-select-border: var(--border-strong, var(--input-border));
+  --chibi-select-hover-bg: var(--surface-hover, var(--ghost-hover));
+  --chibi-select-popover-bg: var(--popover-bg, var(--bg));
+  --chibi-select-popover-shadow: var(--popover-shadow, var(--win-shadow));
+  --chibi-select-scroll: var(--scroll-thumb, var(--scroll));
+  --chibi-select-accent: var(--accent);
+  --chibi-select-accent-soft: var(--accent-soft);
+  --chibi-select-accent-ink: var(--accent-ink, var(--accent));
+  --chibi-select-focus-ring: var(--focus-ring, var(--accent-soft));
+  --chibi-select-fade-w: 30px;
+  --chibi-select-icon-size: 6px;
+  --chibi-select-icon-right: 11px;
+  --chibi-select-option-pad: 6px 9px;
+  --chibi-select-option-radius: 7px;
+  --chibi-select-option-size: 12.5px;
+  --chibi-select-checkmark-size: 11px;
+  --chibi-select-max-h: 268px;
+  --chibi-select-gap: 8px;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chibi-select-gap);
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--chibi-select-border);
+  border-radius: 8px;
+  background: var(--chibi-select-bg);
+  color: var(--chibi-select-ink);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 7px var(--chibi-select-fade-w) 7px 10px;
+  line-height: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+select::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--chibi-select-fade-w);
+  background: linear-gradient(90deg, transparent 0%, var(--chibi-select-bg) 38%, var(--chibi-select-bg) 100%);
+  pointer-events: none;
+}
+
+select:hover:not(:disabled):not(:focus):not(:open) {
+  border-color: var(--chibi-select-muted);
+}
+
+select:focus,
+select:open {
+  border-color: var(--chibi-select-accent);
+  box-shadow: 0 0 0 2.5px var(--chibi-select-focus-ring);
+}
+
+select:focus-visible {
+  border-color: var(--chibi-select-accent);
+  outline: 2px solid var(--chibi-select-accent);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--chibi-select-focus-ring);
+}
+
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+select::picker-icon {
+  content: '';
+  box-sizing: border-box;
+  width: var(--chibi-select-icon-size);
+  height: var(--chibi-select-icon-size);
+  position: absolute;
+  right: var(--chibi-select-icon-right);
+  top: 50%;
+  z-index: 1;
+  border-right: 1.5px solid var(--chibi-select-muted);
+  border-bottom: 1.5px solid var(--chibi-select-muted);
+  transform: translateY(-65%) rotate(45deg);
+  transition: transform 0.16s ease, border-color 0.14s ease;
+}
+
+select:hover:not(:disabled)::picker-icon,
+select:open::picker-icon {
+  border-color: var(--chibi-select-ink);
+}
+
+select:open::picker-icon {
+  transform: translateY(-25%) rotate(-135deg);
+}
+
+select::picker(select) {
+  margin-block: 4px;
+  padding: 4px;
+  min-inline-size: anchor-size(self-inline);
+  max-inline-size: calc(100vw - 24px);
+  max-height: var(--chibi-select-max-h);
+  overflow-y: auto;
+  white-space: normal;
+  border: 1px solid var(--chibi-select-border);
+  border-radius: 10px;
+  background: var(--chibi-select-popover-bg);
+  color: var(--chibi-select-ink);
+  box-shadow: var(--chibi-select-popover-shadow);
+}
+
+select::picker(select)::-webkit-scrollbar {
+  width: 5px;
+}
+
+select::picker(select)::-webkit-scrollbar-track {
+  margin: 4px 0;
+}
+
+select::picker(select)::-webkit-scrollbar-thumb {
+  background: var(--chibi-select-scroll);
+  border-radius: 99px;
+}
+
+select option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--chibi-select-option-pad);
+  border-radius: var(--chibi-select-option-radius);
+  background: transparent;
+  color: var(--chibi-select-ink);
+  font-size: var(--chibi-select-option-size);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.1s ease, color 0.1s ease, box-shadow 0.1s ease;
+}
+
+select option + option {
+  margin-top: 2px;
+}
+
+select option:hover {
+  background: var(--chibi-select-hover-bg);
+}
+
+select option:checked {
+  background: var(--chibi-select-accent-soft);
+  color: var(--chibi-select-accent-ink);
+  font-weight: 600;
+}
+
+select option:focus-visible {
+  background: var(--chibi-select-hover-bg);
+  box-shadow: inset 0 0 0 2px var(--chibi-select-accent);
+  outline: none;
+}
+
+select option:checked:focus-visible {
+  background: var(--chibi-select-accent-soft);
+  color: var(--chibi-select-accent-ink);
+  box-shadow: inset 0 0 0 2px var(--chibi-select-accent);
+  outline: none;
+}
+
+select option::checkmark {
+  order: 1;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  font-size: var(--chibi-select-checkmark-size);
+  font-weight: 700;
+  color: var(--chibi-select-accent-ink);
+}

@@ -5,6 +5,8 @@ out/
 build/
 runtime/
 *.zip
+*.sha256
+*.chibipack
 *.exe
 *.lnk
 *.log

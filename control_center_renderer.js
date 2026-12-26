@@ -2,6 +2,8 @@
   'use strict';
 
   const api = window.controlAPI;
+  const i18n = window.ChibiI18n;
+  const t = (key, vars) => (i18n ? i18n.t(key, vars) : String(key || ''));
   const root = document.documentElement;
 
   const navItems = Array.from(document.querySelectorAll('.nav-item'));
@@ -35,11 +37,23 @@
   const segPosture = document.getElementById('seg-posture');
   const btnPostureSit = document.getElementById('btn-posture-sit');
   const segMode = document.getElementById('seg-mode');
+  const selLanguage = document.getElementById('sel-language');
   const selDisplay = document.getElementById('sel-display');
   const swSfx = document.getElementById('sw-sfx');
 
   const swMusic = document.getElementById('sw-music');
   const swLyrics = document.getElementById('sw-lyrics');
+  const swDesktopLyrics = document.getElementById('sw-desktop-lyrics');
+  const desktopLyricsOpts = document.getElementById('desktop-lyrics-opts');
+  const swDlLock = document.getElementById('sw-dl-lock');
+  const segDlSize = document.getElementById('seg-dl-size');
+  const segDlStyle = document.getElementById('seg-dl-style');
+  const segDlLines = document.getElementById('seg-dl-lines');
+  const segDlColor = document.getElementById('seg-dl-color');
+  const rngDlOpacity = document.getElementById('rng-dl-opacity');
+  const valDlOpacity = document.getElementById('val-dl-opacity');
+  const swDlKeepHide = document.getElementById('sw-dl-keep-hide');
+  const btnDlResetPos = document.getElementById('btn-dl-reset-pos');
   const swBeat = document.getElementById('sw-beat');
   const swSedentary = document.getElementById('sw-sedentary');
   const swFsHide = document.getElementById('sw-fs-hide');
@@ -47,8 +61,11 @@
   const btnPomoToggle = document.getElementById('btn-pomo-toggle');
 
   const charGrid = document.getElementById('char-grid');
+  const btnRestoreDefault = document.getElementById('btn-restore-default');
   const chibipackDropzone = document.getElementById('chibipack-dropzone');
   const btnInstallChibiPack = document.getElementById('btn-install-chibipack');
+  const segSingleMotion = document.getElementById('seg-single-motion');
+  const singleMotionDesc = document.getElementById('single-motion-desc');
   const dlgDrawer = document.getElementById('dlg-drawer');
   const dlgTitle = document.getElementById('dlg-title');
   const dlgClose = document.getElementById('dlg-close');
@@ -62,11 +79,22 @@
   const dlgMorning = document.getElementById('dlg-morning');
   const dlgEvening = document.getElementById('dlg-evening');
   const pluginList = document.getElementById('plugin-list');
+  const mainPane = document.querySelector('.main-pane');
+  const datePopoverEl = document.getElementById('date-popover');
 
   const swAutolaunch = document.getElementById('sw-autolaunch');
   const swLock = document.getElementById('sw-lock');
   const swHidden = document.getElementById('sw-hidden');
   const swAutoUpdate = document.getElementById('sw-auto-update');
+  const rowDesktopShortcut = document.getElementById('row-desktop-shortcut');
+  const shortcutConflictWarn = document.getElementById('shortcut-conflict-warn');
+  const btnShortcutsReset = document.getElementById('btn-shortcuts-reset');
+  const kbdItems = Array.from(document.querySelectorAll('.kbd-item[data-shortcut-accel]'));
+  const diagCard = document.getElementById('diag-card');
+  const diagPill = document.getElementById('diag-pill');
+  const diagMeta = document.getElementById('diag-meta');
+  const btnDiagRecord = document.getElementById('btn-diag-record');
+  const btnDiagCopy = document.getElementById('btn-diag-copy');
   const navSystemBtn = navItems.find((b) => b.dataset.tab === 'system');
   const updateCard = document.getElementById('update-card');
   const updTitle = document.getElementById('upd-title');
@@ -80,6 +108,8 @@
 
   const petStatusDot = document.getElementById('pet-status-dot');
   const petStatusText = document.getElementById('pet-status-text');
+  const ccPaletteKbd = document.getElementById('cc-palette-kbd');
+  const btnOpenPalette = document.getElementById('btn-open-palette');
   const toastBar = document.getElementById('toast-bar');
 
   // AI form controls
@@ -103,17 +133,76 @@
   const aiSaveBtn = document.getElementById('ai-save-btn');
   const aiStatusMsg = document.getElementById('ai-status-msg');
 
-  const PROVIDERS = (window.ChibiPresets && window.ChibiPresets.PROVIDER_PRESETS) || {};
+  const aiSettingsShared = window.ChibiAiSettings;
+
+  function getProviders() {
+    return aiSettingsShared.getProviderPresetsSafe(window.ChibiPresets, i18n);
+  }
+
+  function getPersonas() {
+    return aiSettingsShared.getPersonaPresetsSafe(window.ChibiPresets, i18n);
+  }
+
+  function syncPresetUiLabels() {
+    aiSettingsShared.syncProviderSelectLabels(aiProvider, window.ChibiPresets, i18n);
+    const personas = getPersonas();
+    document.querySelectorAll('[data-persona]').forEach((chip) => {
+      const key = chip.dataset.persona;
+      if (key === 'clear') {
+        chip.textContent = t('control.ai.personaReset');
+        if (personas.lively && personas.lively.label) {
+          chip.title = personas.lively.label;
+        }
+      } else if (personas[key]) {
+        if (personas[key].label) chip.textContent = personas[key].label;
+        if (personas[key].text) chip.title = personas[key].text;
+      }
+    });
+    const matched = aiSettingsShared.syncBuiltInPersonaInput(aiPersona, aiPersonaCount, {
+      dirty: aiDirty,
+      presetsMod: window.ChibiPresets,
+      i18n,
+      maxLen: 4000,
+    });
+    if (matched) currentPersonaPreset = matched;
+  }
 
   let editingDialogueCharId = '';
   let editingDialogueCache = null;
+  let editingDialogueLocale = '';
+  let dlgDirty = false;
+  let dlgLoadSeq = 0;
+  let dlgSaving = false;
 
   let latestData = null;
+  let latestUpdateState = null;
   let aiDirty = false;
+  let aiStatusState = null; // { key, vars, raw, cls }
+  let currentPersonaPreset = 'custom';
+  let modelsReqSeq = 0;
+  let testConnReqSeq = 0;
+  let langReqSeq = 0;
+  let pendingLangReqCount = 0;
   let toastTimer = null;
   let customColorDraft = window.ChibiTheme ? { ...window.ChibiTheme.DEFAULT_CUSTOM } : { bg: '#F6F8F7', accent: '#0F766E', text: '' };
   let activeRgbTarget = 'bg'; // 'bg' | 'accent' | 'text'
   let customSyncTimer = null;
+  let isDraggingRgbRange = false;
+  let isFocusedRgbNum = false;
+  const isEditingCustomRgb = () => isDraggingRgbRange || isFocusedRgbNum;
+  let statePatchSeq = 0;
+  let pendingPatchCount = 0;
+
+  let lastDisplaysListSig = '';
+  let lastCharsSig = '';
+
+  let installingPack = false;
+  let exportingPack = false;
+  let deletingChar = false;
+  let switchingChar = false;
+  let pomoPending = false;
+  let checkingUpdates = false;
+  let actioningUpdate = false;
 
   function updateCustomPreviewSwatch(cfg) {
     if (!pvCustomCard || !window.ChibiTheme) return;
@@ -189,17 +278,25 @@
     scheduleCustomSync();
   }
 
+  function cancelPendingCustomSync() {
+    if (customSyncTimer) {
+      clearTimeout(customSyncTimer);
+      customSyncTimer = null;
+    }
+  }
+
   function scheduleCustomSync() {
     updateCustomPreviewSwatch(customColorDraft);
     syncControlTheme('custom', customColorDraft);
-    if (customSyncTimer) clearTimeout(customSyncTimer);
+    cancelPendingCustomSync();
+    const snapshot = { ...customColorDraft };
     customSyncTimer = setTimeout(() => {
       customSyncTimer = null;
-      patchState({ uiTheme: 'custom', customTheme: customColorDraft });
+      patchState({ uiTheme: 'custom', customTheme: snapshot });
     }, 55);
   }
 
-  function showToast(msg) {
+  function showToast(msg, durationMs = 2200) {
     if (!msg) return;
     toastBar.textContent = msg;
     toastBar.classList.add('is-visible');
@@ -207,10 +304,12 @@
     toastTimer = setTimeout(() => {
       toastBar.classList.remove('is-visible');
       toastTimer = null;
-    }, 2200);
+    }, durationMs);
   }
 
   function setTab(tab) {
+    if (pluginsPanel) pluginsPanel.closeDatePicker(false);
+    if (shortcutsPanel && shortcutsPanel.isRecording()) shortcutsPanel.cancelRecording(true);
     const key = pages[tab] ? tab : 'appearance';
     navItems.forEach((btn) => btn.classList.toggle('is-active', btn.dataset.tab === key));
     Object.entries(pages).forEach(([k, el]) => {
@@ -237,31 +336,82 @@
     });
   }
 
-  function renderCharacters(characters, activeId) {
-    charGrid.textContent = '';
-    if (!characters || characters.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'char-empty';
-      const iconBox = document.createElement('div');
-      iconBox.className = 'char-empty-icon';
-      iconBox.innerHTML =
-        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
-      const body = document.createElement('div');
-      const title = document.createElement('div');
-      title.className = 'char-empty-title';
-      title.textContent = '尚未匯入角色包（純開源引擎模式）';
-      const desc = document.createElement('div');
-      desc.className = 'char-empty-desc';
-      desc.textContent =
-        '為確保零版權爭議，本專案不內附第三方角色立繪。拖放 .chibipack 或點下方「開啟工作台」匯入 1～9 張透明 PNG 即可立即啟用桌寵；控制中心、外掛、AI 對話與框選翻譯皆已可直接使用。';
-      body.appendChild(title);
-      body.appendChild(desc);
-      empty.appendChild(iconBox);
-      empty.appendChild(body);
-      charGrid.appendChild(empty);
-      return;
+  function buildCharacterBadges(ch) {
+    const cap = ch && ch.capabilities && typeof ch.capabilities === 'object' ? ch.capabilities : {};
+    const canSit = Boolean(ch && (ch.canSit || cap.sitting));
+    const hasEye = Boolean(cap.eyeTracking);
+    const hasCheek = Boolean(cap.cheekPinch);
+    const hasMultiExpr = Boolean(cap.multiExpression || cap.blink || cap.happy);
+    const hasExtraPoses = Boolean(cap.extraPoses);
+    const hasLayered = Boolean(cap.layered);
+    const poseCount = typeof ch.poseCount === 'number' && ch.poseCount > 0 ? ch.poseCount : 1;
+
+    const badges = [];
+    if (ch.id === 'mask_girl' || ch.rigProfile === 'mask_girl_full' || ch.rigProfile === 'precision_9pose') {
+      badges.push({ text: t('control.characters.tagDefault'), kind: 'primary' });
+    } else if (ch.rigProfile === 'parametric_9pose') {
+      badges.push({ text: t('control.characters.tagParametric'), kind: 'primary' });
+    } else if (ch.rigProfile === 'custom_calibrated') {
+      if (hasEye) {
+        badges.push({ text: t('control.characters.tagCalibrated'), kind: 'calibrated' });
+      } else if (hasCheek) {
+        badges.push({ text: t('control.characters.tagCheekPinch'), kind: 'calibrated' });
+      } else {
+        badges.push({ text: t('control.characters.tagCalibrated'), kind: 'calibrated' });
+      }
+    } else if (poseCount > 1 || hasExtraPoses || hasMultiExpr || canSit) {
+      badges.push({ text: t('control.characters.tagMultiPose'), kind: 'cap' });
+    } else {
+      badges.push({ text: t('control.characters.tagStandard'), kind: 'clean' });
     }
-    characters.forEach((ch) => {
+
+    if (canSit) {
+      badges.push({ text: t('control.characters.tagCanSit'), kind: 'cap' });
+    }
+    if (hasMultiExpr) {
+      badges.push({ text: t('control.characters.tagMultiExpr'), kind: 'cap' });
+    }
+    if (hasCheek && ch.rigProfile === 'custom_calibrated' && hasEye) {
+      badges.push({ text: t('control.characters.tagCheekPinch'), kind: 'cap' });
+    }
+    if (hasLayered) {
+      badges.push({ text: t('control.characters.tagLayered'), kind: 'cap' });
+    }
+    return badges;
+  }
+
+  function renderCharacters(characters, activeId) {
+    const list = Array.isArray(characters) ? characters : [];
+    const nextSig = JSON.stringify({
+      activeId: activeId || '',
+      items: list.map((ch) => {
+        const cap = (ch && ch.capabilities) || {};
+        return [
+          ch.id,
+          ch.name,
+          ch.rigProfile || 'generic',
+          Boolean(ch.canSit || cap.sitting),
+          typeof ch.poseCount === 'number' ? ch.poseCount : null,
+          Boolean(cap.eyeTracking),
+          Boolean(cap.cheekPinch),
+          Boolean(cap.multiExpression),
+          Boolean(cap.extraPoses),
+          Boolean(cap.layered),
+          ch.thumb ? ch.thumb.length : 0,
+          ch.thumb ? ch.thumb.slice(-24) : '',
+        ];
+      }),
+    });
+    const hasDefaultPack = list.some((ch) => ch.id === 'mask_girl');
+    if (btnRestoreDefault) {
+      btnRestoreDefault.hidden = !hasDefaultPack;
+      btnRestoreDefault.disabled = !hasDefaultPack || activeId === 'mask_girl' || switchingChar;
+    }
+    if (nextSig === lastCharsSig) return;
+    lastCharsSig = nextSig;
+
+    charGrid.textContent = '';
+    list.forEach((ch) => {
       const card = document.createElement('div');
       card.className = 'char-card' + (ch.id === activeId ? ' is-active' : '');
 
@@ -275,11 +425,19 @@
       const nameEl = document.createElement('div');
       nameEl.className = 'char-name';
       nameEl.textContent = ch.name || ch.id;
-      const tagEl = document.createElement('div');
-      tagEl.className = 'char-tag';
-      tagEl.textContent = ch.rigProfile === 'precision_9pose' ? '完整 9 姿精調角色包' : ch.canSit ? '支援站姿＋坐姿' : '標準動態角色包';
+      nameEl.title = ch.name || ch.id;
+      const badgesWrap = document.createElement('div');
+      badgesWrap.className = 'char-badges';
+      const badges = buildCharacterBadges(ch);
+      badges.forEach((b) => {
+        const span = document.createElement('span');
+        span.className = `char-badge is-${b.kind}`;
+        span.textContent = b.text;
+        badgesWrap.appendChild(span);
+      });
+      badgesWrap.title = badges.map((b) => b.text).join(' · ');
       meta.appendChild(nameEl);
-      meta.appendChild(tagEl);
+      meta.appendChild(badgesWrap);
 
       card.appendChild(img);
       card.appendChild(meta);
@@ -290,168 +448,233 @@
       const btnDlg = document.createElement('button');
       btnDlg.className = 'btn btn-mini';
       btnDlg.type = 'button';
-      btnDlg.textContent = '台詞';
-      btnDlg.title = '編輯此角色的互動台詞劇本 (dialogues.json)';
+      btnDlg.textContent = t('control.characters.btnDialogues');
+      btnDlg.setAttribute('title', t('control.characters.btnDialoguesTitle'));
       btnDlg.addEventListener('click', () => openDialogueDrawer(ch.id));
       actionsWrap.appendChild(btnDlg);
 
       const btnExp = document.createElement('button');
       btnExp.className = 'btn btn-mini';
       btnExp.type = 'button';
-      btnExp.textContent = '打包';
-      btnExp.title = '匯出成單檔 .chibipack 方便分享';
+      btnExp.textContent = t('control.characters.btnExport');
+      btnExp.setAttribute('title', t('control.characters.btnExportTitle'));
       btnExp.addEventListener('click', async () => {
-        if (!api || !api.exportChibiPack) return;
-        const res = await api.exportChibiPack(ch.id);
-        if (res && res.ok) {
-          showToast(`已匯出 .chibipack（${Math.round(res.sizeBytes / 1024)} KB）`);
-        } else if (res && !res.canceled) {
-          showToast((res && res.error) || '匯出失敗');
+        if (!api || !api.exportChibiPack || exportingPack) return;
+        exportingPack = true;
+        btnExp.disabled = true;
+        try {
+          const res = await api.exportChibiPack(ch.id);
+          if (res && res.ok) {
+            showToast(t('control.toast.exportSuccess', { kb: Math.round(res.sizeBytes / 1024) }));
+          } else if (res && !res.canceled) {
+            showToast((res && res.error) || t('control.toast.exportFailed'));
+          }
+        } catch (err) {
+          showToast((err && err.message) || t('control.toast.exportFailed'));
+        } finally {
+          exportingPack = false;
+          btnExp.disabled = false;
         }
       });
       actionsWrap.appendChild(btnExp);
 
+      const isProtectedDefault = String(ch.id || '').toLowerCase() === 'mask_girl';
+      if (!isProtectedDefault) {
+        const btnDel = document.createElement('button');
+        btnDel.className = 'btn btn-mini btn-mini-danger';
+        btnDel.type = 'button';
+        btnDel.textContent = t('control.characters.btnDelete');
+        btnDel.setAttribute('title', t('control.characters.btnDeleteTitle'));
+        btnDel.addEventListener('click', async () => {
+          if (!api || !api.deleteCharacter || deletingChar || installingPack) return;
+          deletingChar = true;
+          btnDel.disabled = true;
+          try {
+            const res = await api.deleteCharacter(ch.id);
+            if (res && res.ok) {
+              if (editingDialogueCharId === ch.id && dlgDrawer) {
+                dlgDrawer.classList.remove('is-open');
+                editingDialogueCharId = '';
+                editingDialogueCache = null;
+                dlgDirty = false;
+              }
+              if (res.data) applyState(res.data, false);
+              showToast(t('control.toast.charDeleted', { name: res.name || ch.name || ch.id }));
+            } else if (res && !res.canceled) {
+              showToast((res && res.error) || t('control.toast.charDeleteFailed'));
+            }
+          } catch (err) {
+            showToast((err && err.message) || t('control.toast.charDeleteFailed'));
+          } finally {
+            deletingChar = false;
+            btnDel.disabled = false;
+          }
+        });
+        actionsWrap.appendChild(btnDel);
+      }
+
       if (ch.id === activeId) {
         const badge = document.createElement('span');
         badge.className = 'badge-active';
-        badge.textContent = '使用中';
+        badge.textContent = t('control.characters.badgeActive');
         actionsWrap.appendChild(badge);
       } else {
         const btn = document.createElement('button');
         btn.className = 'btn btn-mini';
         btn.type = 'button';
-        btn.textContent = '切換';
+        btn.textContent = t('control.characters.btnSwitch');
         btn.addEventListener('click', async () => {
-          const res = await api.runAction({ action: 'switch-char', id: ch.id });
-          if (res && res.data) applyState(res.data, false);
-          showToast(`已切換角色：${ch.name}`);
+          if (!api || switchingChar) return;
+          switchingChar = true;
+          btn.disabled = true;
+          try {
+            const res = await api.runAction({ action: 'switch-char', id: ch.id });
+            if (res && res.ok) {
+              if (res.data) applyState(res.data, false);
+              showToast(t('control.toast.charSwitched', { name: ch.name }));
+            } else {
+              showToast((res && (res.error || res.message)) || t('control.toast.charSwitchFailed'));
+            }
+          } catch (err) {
+            showToast((err && err.message) || t('control.toast.charSwitchFailed'));
+          } finally {
+            switchingChar = false;
+            btn.disabled = false;
+            if (btnRestoreDefault && latestData && latestData.state) {
+              const hasDef = Array.isArray(latestData.characters) && latestData.characters.some((c) => c.id === 'mask_girl');
+              btnRestoreDefault.hidden = !hasDef;
+              btnRestoreDefault.disabled = !hasDef || latestData.state.characterId === 'mask_girl';
+            }
+          }
         });
         actionsWrap.appendChild(btn);
       }
       card.appendChild(actionsWrap);
       charGrid.appendChild(card);
     });
+  }
 
+  function getActiveDialogueLocale() {
+    if (window.ChibiPresets && typeof window.ChibiPresets.normalizePresetLocale === 'function') {
+      return window.ChibiPresets.normalizePresetLocale(i18n);
+    }
+    const raw = i18n && typeof i18n.getLocale === 'function' ? i18n.getLocale() : 'zh-HK';
+    return raw === 'zh-CN' || raw === 'en' ? raw : 'zh-HK';
+  }
+
+  function fillDialogueForm(dialogues) {
+    if (!dialogues) return;
+    dlgEnHourly.checked = Boolean(dialogues.enableHourly);
+    dlgEnHeadpat.checked = Boolean(dialogues.enableHeadpat);
+    dlgEnCheek.checked = Boolean(dialogues.enableCheekPinch);
+    dlgEnHolidays.checked = Boolean(dialogues.enableHolidays);
+    dlgHeadpat.value = (dialogues.headpat || []).join('\n');
+    dlgCheek.value = (dialogues.cheekPinch || []).join('\n');
+    dlgMorning.value = ((dialogues.hourly && dialogues.hourly.morning) || []).join('\n');
+    dlgEvening.value = ((dialogues.hourly && dialogues.hourly.lateNight) || []).join('\n');
   }
 
   async function openDialogueDrawer(charId) {
     if (!api || !api.getDialogues || !dlgDrawer) return;
-    const res = await api.getDialogues(charId);
-    if (!res || !res.ok || !res.dialogues) {
-      showToast((res && res.error) || '無法讀取角色台詞');
-      return;
+    const mySeq = ++dlgLoadSeq;
+    try {
+      const res = await api.getDialogues(charId);
+      if (mySeq !== dlgLoadSeq) return;
+      if (!res || !res.ok || !res.dialogues) {
+        showToast((res && res.error) || t('control.toast.dialoguesLoadFailed'));
+        return;
+      }
+      editingDialogueCharId = charId;
+      editingDialogueCache = res.dialogues;
+      editingDialogueLocale = getActiveDialogueLocale();
+      dlgDirty = false;
+      dlgTitle.textContent = t('control.characters.dlgTitleFor', { name: res.name || charId });
+      fillDialogueForm(res.dialogues);
+      dlgDrawer.classList.add('is-open');
+    } catch (err) {
+      if (mySeq === dlgLoadSeq) {
+        showToast((err && err.message) || t('control.toast.dialoguesLoadFailed'));
+      }
     }
-    editingDialogueCharId = charId;
-    editingDialogueCache = res.dialogues;
-    dlgTitle.textContent = `台詞劇本：${res.name || charId}`;
-    dlgEnHourly.checked = Boolean(res.dialogues.enableHourly);
-    dlgEnHeadpat.checked = Boolean(res.dialogues.enableHeadpat);
-    dlgEnCheek.checked = Boolean(res.dialogues.enableCheekPinch);
-    dlgEnHolidays.checked = Boolean(res.dialogues.enableHolidays);
-    dlgHeadpat.value = (res.dialogues.headpat || []).join('\n');
-    dlgCheek.value = (res.dialogues.cheekPinch || []).join('\n');
-    dlgMorning.value = ((res.dialogues.hourly && res.dialogues.hourly.morning) || []).join('\n');
-    dlgEvening.value = ((res.dialogues.hourly && res.dialogues.hourly.lateNight) || []).join('\n');
-    dlgDrawer.classList.add('is-open');
   }
 
-  function renderPlugins(plugins) {
-    if (!pluginList) return;
-    pluginList.textContent = '';
-    if (!plugins || plugins.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'plugin-card';
-      empty.textContent = '目前 plugins/ 資料夾尚無外掛模組。點擊上方「開啟 plugins 資料夾」即可依 README 放入自訂外掛。';
-      pluginList.appendChild(empty);
-      return;
+  // =========================================================================
+  // Extracted Panel Controllers (src/renderer/control_center/*)
+  // =========================================================================
+  const pluginsPanel = window.ChibiCcPlugins.createPluginsPanel({
+    api,
+    i18n,
+    t,
+    showToast,
+    applyState: (...args) => applyState(...args),
+    pluginList,
+    datePopoverEl,
+    mainPane,
+    datePickerApi: window.ChibiDatePicker,
+  });
+
+  const shortcutsPanel = window.ChibiCcShortcuts.createShortcutsPanel({
+    api,
+    t,
+    showToast,
+    applyState: (...args) => applyState(...args),
+    getLatestData: () => latestData,
+    kbdItems,
+    shortcutConflictWarn,
+    btnShortcutsReset,
+  });
+
+  const diagnosticsPanel = window.ChibiCcDiagnostics.createDiagnosticsPanel({
+    api,
+    t,
+    showToast,
+    applyState: (...args) => applyState(...args),
+    getLatestData: () => latestData,
+    diagCard,
+    diagPill,
+    diagMeta,
+    btnDiagRecord,
+    btnDiagCopy,
+  });
+
+  function getLocalizedEncryptionLabel() {
+    const platObj = latestData && latestData.platform;
+    if (platObj && typeof platObj.keyEncryptionLabel === 'string' && platObj.keyEncryptionLabel.trim()) {
+      return platObj.keyEncryptionLabel.trim();
     }
+    const plat = platObj && platObj.name;
+    if (plat === 'win32') return t('platform.keyEncryptionWin32');
+    if (plat === 'darwin') return t('platform.keyEncryptionDarwin');
+    return t('platform.keyEncryptionFallback');
+  }
 
-    plugins.forEach((p) => {
-      const card = document.createElement('div');
-      card.className = 'plugin-card';
+  function syncAiKeyHints(cfg) {
+    if (!cfg) return;
+    const masked = cfg.maskedApiKey || cfg.apiKeyMasked || '****';
+    aiApiKey.setAttribute(
+      'placeholder',
+      cfg.hasApiKey
+        ? t('control.ai.apiKeyPlaceholderSaved', { masked })
+        : t('control.ai.apiKeyPlaceholderNew')
+    );
 
-      const head = document.createElement('div');
-      head.className = 'plugin-card-head';
-
-      const meta = document.createElement('div');
-      meta.className = 'plugin-meta';
-      const titleRow = document.createElement('div');
-      titleRow.className = 'plugin-title-row';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'plugin-name';
-      nameEl.textContent = p.name;
-      const verEl = document.createElement('span');
-      verEl.className = 'plugin-ver';
-      verEl.textContent = `v${p.version || '1.0.0'}`;
-      titleRow.appendChild(nameEl);
-      titleRow.appendChild(verEl);
-
-      const descEl = document.createElement('div');
-      descEl.className = 'plugin-desc';
-      descEl.textContent = p.description || '';
-      meta.appendChild(titleRow);
-      meta.appendChild(descEl);
-
-      const swLabel = document.createElement('label');
-      swLabel.className = 'switch';
-      const swInput = document.createElement('input');
-      swInput.type = 'checkbox';
-      swInput.checked = Boolean(p.enabled);
-      const swTrack = document.createElement('span');
-      swTrack.className = 'switch-track';
-      swLabel.appendChild(swInput);
-      swLabel.appendChild(swTrack);
-
-      swInput.addEventListener('change', async () => {
-        const res = await api.togglePlugin(p.id, swInput.checked);
-        if (res && res.data) applyState(res.data, false);
-        showToast(swInput.checked ? `已啟用外掛：${p.name}` : `已關閉外掛：${p.name}`);
-      });
-
-      head.appendChild(meta);
-      head.appendChild(swLabel);
-      card.appendChild(head);
-
-      if (p.enabled && Array.isArray(p.settingsSchema) && p.settingsSchema.length > 0) {
-        const cfgBox = document.createElement('div');
-        cfgBox.className = 'plugin-cfg-box';
-        const fieldRefs = {};
-
-        p.settingsSchema.forEach((field) => {
-          const row = document.createElement('div');
-          row.className = 'plugin-cfg-row';
-          const lbl = document.createElement('label');
-          lbl.textContent = field.label || field.key;
-          const inp = document.createElement(field.type === 'textarea' ? 'textarea' : 'input');
-          if (field.type !== 'textarea') inp.type = field.type === 'date' ? 'date' : 'text';
-          if (field.placeholder) inp.placeholder = field.placeholder;
-          inp.value = (p.config && p.config[field.key] !== undefined ? p.config[field.key] : field.default) || '';
-          fieldRefs[field.key] = inp;
-          row.appendChild(lbl);
-          row.appendChild(inp);
-          cfgBox.appendChild(row);
-        });
-
-        const foot = document.createElement('div');
-        foot.className = 'plugin-cfg-foot';
-        const saveBtn = document.createElement('button');
-        saveBtn.type = 'button';
-        saveBtn.className = 'btn btn-primary btn-mini';
-        saveBtn.textContent = '套用設定';
-        saveBtn.addEventListener('click', async () => {
-          const nextCfg = {};
-          for (const [k, el] of Object.entries(fieldRefs)) nextCfg[k] = el.value;
-          const res = await api.savePluginConfig(p.id, nextCfg);
-          if (res && res.data) applyState(res.data, false);
-          showToast(`已更新「${p.name}」設定`);
-        });
-        foot.appendChild(saveBtn);
-        cfgBox.appendChild(foot);
-        card.appendChild(cfgBox);
-      }
-
-      pluginList.appendChild(card);
-    });
+    const mode = cfg.keyStorageState || cfg.keyStorageMode || 'none';
+    if (mode === 'decrypt_failed') {
+      aiKeyStatus.textContent = t('control.ai.keyStatusDecryptFailed');
+      aiSecWarn.classList.add('is-visible');
+    } else if (mode === 'session_only' || mode === 'legacy_b64') {
+      aiKeyStatus.textContent =
+        mode === 'legacy_b64'
+          ? t('control.ai.keyStatusLegacyB64')
+          : t('control.ai.keyStatusSessionOnly');
+      aiSecWarn.classList.add('is-visible');
+    } else if (cfg.hasApiKey) {
+      aiKeyStatus.textContent = getLocalizedEncryptionLabel();
+      aiSecWarn.classList.remove('is-visible');
+    } else {
+      aiKeyStatus.textContent = t('control.ai.keyStatusNone');
+      aiSecWarn.classList.remove('is-visible');
+    }
   }
 
   function applyAiConfig(cfg) {
@@ -460,103 +683,184 @@
     aiBaseUrl.value = cfg.baseUrl || '';
     aiModel.value = cfg.model || '';
     aiApiKey.value = '';
-    aiApiKey.placeholder = cfg.hasApiKey
-      ? `已安全儲存（${cfg.apiKeyMasked || '****'}），留空即保持不變`
-      : '貼上你的 API Key（不會隨分享包外洩）';
+    aiApiKey.type = 'password';
+    if (aiKeyEye) aiKeyEye.textContent = t('control.ai.keyShow');
+    syncAiKeyHints(cfg);
 
-    const mode = cfg.keyStorageMode || 'none';
-    if (mode === 'session_only') {
-      aiKeyStatus.textContent = '僅本次暫存（未加密寫入磁碟）';
-      aiSecWarn.classList.add('is-visible');
-    } else if (cfg.hasApiKey) {
-      aiKeyStatus.textContent =
-        (latestData && latestData.platform && latestData.platform.keyEncryptionLabel) ||
-        '已透過系統級加密保護';
-      aiSecWarn.classList.remove('is-visible');
+    currentPersonaPreset = cfg.personaPreset || 'custom';
+    const personas = getPersonas();
+    const matchedBuiltIn =
+      window.ChibiPresets && typeof window.ChibiPresets.matchBuiltInPersonaPreset === 'function'
+        ? window.ChibiPresets.matchBuiltInPersonaPreset(cfg.persona || '')
+        : null;
+    if (matchedBuiltIn && personas[matchedBuiltIn] && personas[matchedBuiltIn].text) {
+      currentPersonaPreset = matchedBuiltIn;
+      aiPersona.value = personas[matchedBuiltIn].text;
     } else {
-      aiKeyStatus.textContent = '尚未填入金鑰（免金鑰模式運作中）';
-      aiSecWarn.classList.remove('is-visible');
+      aiPersona.value = cfg.persona || '';
     }
-
-    aiPersona.value = cfg.persona || '';
     aiPersonaCount.textContent = `${aiPersona.value.length} / 4000`;
     swAiCtx.checked = cfg.allowContext !== false;
     swAiTools.checked = cfg.allowTools !== false;
     swAiSys.checked = cfg.allowSystemTools !== false;
     aiDirty = false;
+    syncPresetUiLabels();
   }
 
-  function applyState(data, updateAi = true) {
+  function applyState(data, updateAi = true, forcePlugins = false, opts = {}) {
     if (!data || !data.state) return;
     latestData = data;
     const s = data.state;
 
-    if (s.customTheme) {
-      syncCustomPickers(s.customTheme);
+    const preserveLocalTheme =
+      isEditingCustomRgb() ||
+      customSyncTimer !== null ||
+      (pendingPatchCount > 0 && !opts.fromLatestPatch);
+
+    if (!preserveLocalTheme) {
+      if (s.customTheme) {
+        syncCustomPickers(s.customTheme);
+      }
+      syncControlTheme(s.uiTheme, s.customTheme || customColorDraft);
     }
-    syncControlTheme(s.uiTheme, s.customTheme || customColorDraft);
+
     syncSeg(segSize, s.sizeKey);
     syncSeg(segPosture, s.posture);
     if (btnPostureSit) btnPostureSit.disabled = !s.canSit;
     syncSeg(segMode, s.mode);
+    if (selLanguage && pendingLangReqCount === 0) {
+      const langVal = s.language || (i18n ? i18n.getSetting() : 'auto');
+      selLanguage.value = langVal;
+    }
     swSfx.checked = Boolean(s.sfxEnabled);
 
-    // Displays dropdown
-    selDisplay.textContent = '';
+    // Displays dropdown (rebuild options only when display list changes)
     const displays = data.displays || [];
-    displays.forEach((d) => {
-      const opt = document.createElement('option');
-      opt.value = String(d.index);
-      opt.textContent = d.label;
-      if (d.index === s.displayIndex) opt.selected = true;
-      selDisplay.appendChild(opt);
-    });
+    const nextDisplaysSig = displays.map((d) => `${d.index}:${d.label}`).join('|');
+    if (nextDisplaysSig !== lastDisplaysListSig) {
+      lastDisplaysListSig = nextDisplaysSig;
+      selDisplay.textContent = '';
+      displays.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = String(d.index);
+        opt.textContent = d.label;
+        opt.title = d.label;
+        selDisplay.appendChild(opt);
+      });
+    }
+    selDisplay.value = String(s.displayIndex);
     selDisplay.disabled = displays.length <= 1;
+    const selectedDispOpt = selDisplay.options && selDisplay.selectedIndex >= 0 ? selDisplay.options[selDisplay.selectedIndex] : null;
+    selDisplay.title = (selectedDispOpt && selectedDispOpt.textContent) || '';
 
     // Widgets
     swMusic.checked = Boolean(s.musicBarEnabled);
     swLyrics.checked = Boolean(s.lyricsEnabled);
+    const dl = s.desktopLyrics && typeof s.desktopLyrics === 'object' ? s.desktopLyrics : {};
+    if (swDesktopLyrics) swDesktopLyrics.checked = Boolean(dl.enabled);
+    if (desktopLyricsOpts) desktopLyricsOpts.classList.toggle('is-open', Boolean(dl.enabled));
+    if (swDlLock) swDlLock.checked = Boolean(dl.locked);
+    if (segDlSize) syncSeg(segDlSize, dl.size || 'medium');
+    if (segDlStyle) syncSeg(segDlStyle, dl.style || 'plain');
+    if (segDlLines) syncSeg(segDlLines, dl.twoLine === false ? 'one' : 'two');
+    if (segDlColor) syncSeg(segDlColor, dl.colorMode || 'white');
+    if (rngDlOpacity) {
+      const pct = Math.round(Math.max(35, Math.min(100, (typeof dl.opacity === 'number' ? dl.opacity : 1) * 100)));
+      if (document.activeElement !== rngDlOpacity) rngDlOpacity.value = String(pct);
+      if (valDlOpacity) valDlOpacity.textContent = `${pct}%`;
+    }
+    if (swDlKeepHide) swDlKeepHide.checked = Boolean(dl.keepOnPetHide);
     swBeat.checked = Boolean(s.musicBeatEnabled);
     swSedentary.checked = Boolean(s.sedentaryEnabled);
     swFsHide.checked = Boolean(s.fullscreenAutoHide);
     swEcoFps.checked = Boolean(s.ecoIdleFps);
-    btnPomoToggle.textContent = s.pomodoroActive ? '結束番茄鐘計時' : '開始 25 分鐘番茄鐘';
+    btnPomoToggle.textContent = s.pomodoroActive
+      ? t('control.widgets.btnPomoStop')
+      : t('control.widgets.btnPomoStart');
 
     // Characters & Plugins
+    if (segSingleMotion) syncSeg(segSingleMotion, s.singleImageMotion || 'standard');
+    if (singleMotionDesc) {
+      singleMotionDesc.textContent =
+        s.activeRigProfile === 'mask_girl_full' ||
+        s.activeRigProfile === 'precision_9pose' ||
+        s.activeRigProfile === 'parametric_9pose'
+          ? t('control.characters.singleMotionDescMaskGirl')
+          : t('control.characters.singleMotionDesc');
+    }
     renderCharacters(data.characters || [], s.characterId);
-    renderPlugins(data.plugins || []);
+    pluginsPanel.render(data.plugins || [], forcePlugins, opts.targetPluginId || '');
 
     // System
     swAutolaunch.checked = Boolean(s.autoLaunch);
     swLock.checked = Boolean(s.clickThroughLock);
     swHidden.checked = Boolean(s.isHidden);
     if (swAutoUpdate) swAutoUpdate.checked = s.autoCheckUpdates !== false;
+    if (rowDesktopShortcut && data.platform && typeof data.platform.supportsDesktopShortcut === 'boolean') {
+      rowDesktopShortcut.hidden = !data.platform.supportsDesktopShortcut;
+    }
+    if (ccPaletteKbd && data.platform) {
+      const paletteKey = data.platform.name === 'darwin' ? 'Cmd+K' : 'Ctrl+K';
+      ccPaletteKbd.textContent = paletteKey;
+      if (btnOpenPalette) {
+        btnOpenPalette.title = `${t('control.nav.paletteBtnTitle')} (${paletteKey})`;
+      }
+    }
+    shortcutsPanel.render(
+      data.shortcutConflicts,
+      data.platform && data.platform.name,
+      data.activeShortcuts,
+      data.customShortcuts
+    );
+    if (data.diagState) diagnosticsPanel.render(data.diagState);
+    else if (diagnosticsPanel.getLatestState()) diagnosticsPanel.render(diagnosticsPanel.getLatestState());
     if (data.updateState) renderUpdateState(data.updateState);
+    else if (latestUpdateState) renderUpdateState(latestUpdateState);
 
     // Sidebar status badge
     petStatusDot.className = 'status-dot';
-    if (!data.characters || data.characters.length === 0) {
+    if (s.isHidden) {
       petStatusDot.classList.add('is-muted');
-      petStatusText.textContent = '尚未匯入角色包';
-    } else if (s.isHidden) {
-      petStatusDot.classList.add('is-muted');
-      petStatusText.textContent = '桌寵已暫時隱藏';
+      petStatusText.textContent = t('control.status.hidden');
     } else if (s.clickThroughLock) {
       petStatusDot.classList.add('is-warn');
-      petStatusText.textContent = '已鎖定滑鼠穿透';
+      petStatusText.textContent = t('control.status.locked');
     } else {
-      petStatusText.textContent = '桌寵執行中';
+      petStatusText.textContent = t('control.status.running');
     }
 
-    if (updateAi && data.aiConfig && !aiDirty) {
-      applyAiConfig(data.aiConfig);
+    if (data.aiConfig) {
+      if (updateAi && !aiDirty) {
+        applyAiConfig(data.aiConfig);
+      } else {
+        syncAiKeyHints(data.aiConfig);
+      }
     }
   }
 
   async function patchState(patch) {
     if (!api) return;
-    const next = await api.updateState(patch);
-    applyState(next, false);
+    const mySeq = ++statePatchSeq;
+    pendingPatchCount++;
+    let failedErr = null;
+    let next = null;
+    try {
+      next = await api.updateState(patch);
+      if (!next) failedErr = new Error(t('control.toast.actionFailed'));
+    } catch (err) {
+      failedErr = err;
+    } finally {
+      pendingPatchCount = Math.max(0, pendingPatchCount - 1);
+    }
+    if (mySeq !== statePatchSeq) return;
+    if (failedErr) {
+      showToast((failedErr && failedErr.message) || t('control.toast.actionFailed'));
+      if (latestData) {
+        applyState(latestData, false, false, { fromLatestPatch: true });
+      }
+      return;
+    }
+    applyState(next, false, false, { fromLatestPatch: true });
   }
 
   // Window Chrome Controls
@@ -571,10 +875,13 @@
   // Theme Cards
   themeCards.forEach((card) => {
     card.addEventListener('click', () => {
+      cancelPendingCustomSync();
+      isDraggingRgbRange = false;
+      isFocusedRgbNum = false;
       const t = card.dataset.themePick;
       syncControlTheme(t, customColorDraft);
       if (t === 'custom') {
-        patchState({ uiTheme: 'custom', customTheme: customColorDraft });
+        patchState({ uiTheme: 'custom', customTheme: { ...customColorDraft } });
       } else {
         patchState({ uiTheme: t });
       }
@@ -590,14 +897,47 @@
     });
   });
 
+  const onRangeStart = () => {
+    isDraggingRgbRange = true;
+  };
+  const onRangeEnd = () => {
+    if (!isDraggingRgbRange) return;
+    isDraggingRgbRange = false;
+  };
   const onRangeInput = () => {
     applyRgb100Change(rgbRRange.value, rgbGRange.value, rgbBRange.value);
+  };
+  const onRangeChange = () => {
+    isDraggingRgbRange = false;
   };
   const onNumInput = () => {
     applyRgb100Change(rgbRNum.value, rgbGNum.value, rgbBNum.value);
   };
-  [rgbRRange, rgbGRange, rgbBRange].forEach((el) => el && el.addEventListener('input', onRangeInput));
-  [rgbRNum, rgbGNum, rgbBNum].forEach((el) => el && el.addEventListener('change', onNumInput));
+  const onNumFocus = () => {
+    isFocusedRgbNum = true;
+  };
+  const onNumBlur = () => {
+    isFocusedRgbNum = false;
+  };
+  [rgbRRange, rgbGRange, rgbBRange].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', onRangeStart);
+    el.addEventListener('mousedown', onRangeStart);
+    el.addEventListener('touchstart', onRangeStart, { passive: true });
+    el.addEventListener('input', onRangeInput);
+    el.addEventListener('change', onRangeChange);
+  });
+  window.addEventListener('pointerup', onRangeEnd);
+  window.addEventListener('pointercancel', onRangeEnd);
+  window.addEventListener('mouseup', onRangeEnd);
+  window.addEventListener('touchend', onRangeEnd);
+  window.addEventListener('blur', onRangeEnd);
+  [rgbRNum, rgbGNum, rgbBNum].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('focus', onNumFocus);
+    el.addEventListener('blur', onNumBlur);
+    el.addEventListener('change', onNumInput);
+  });
 
   if (rgbTextAuto) {
     rgbTextAuto.addEventListener('click', () => {
@@ -608,11 +948,54 @@
   }
   if (customResetBtn) {
     customResetBtn.addEventListener('click', () => {
+      cancelPendingCustomSync();
+      isDraggingRgbRange = false;
+      isFocusedRgbNum = false;
       const def = window.ChibiTheme ? { ...window.ChibiTheme.DEFAULT_CUSTOM } : { bg: '#F6F8F7', accent: '#0F766E', text: '' };
       syncCustomPickers(def);
       syncControlTheme('custom', def);
       patchState({ uiTheme: 'custom', customTheme: def });
-      showToast('已重設自訂色彩');
+      showToast(t('control.toast.customReset'));
+    });
+  }
+
+  // Language Selector
+  if (selLanguage) {
+    selLanguage.addEventListener('change', async () => {
+      if (!api || !api.setLanguage) return;
+      const nextLang = selLanguage.value || 'auto';
+      const mySeq = ++langReqSeq;
+      pendingLangReqCount++;
+      try {
+        const nextState = await api.setLanguage(nextLang);
+        if (mySeq !== langReqSeq) return;
+        if (!nextState) {
+          const rollbackVal =
+            (latestData && latestData.state && latestData.state.language) ||
+            (i18n ? i18n.getSetting() : 'auto');
+          selLanguage.value = rollbackVal;
+          showToast(t('control.toast.actionFailed'));
+          return;
+        }
+        // Only apply fallback setState if i18n:changed broadcast has not already applied it
+        if (
+          i18n &&
+          (i18n.getSetting() !== nextState.setting || i18n.getLocale() !== nextState.locale)
+        ) {
+          i18n.setState(nextState);
+        }
+        selLanguage.value = nextState.setting || nextLang;
+        showToast(t('control.toast.languageChanged'));
+      } catch (err) {
+        if (mySeq !== langReqSeq) return;
+        const rollbackVal =
+          (latestData && latestData.state && latestData.state.language) ||
+          (i18n ? i18n.getSetting() : 'auto');
+        selLanguage.value = rollbackVal;
+        showToast((err && err.message) || t('control.toast.actionFailed'));
+      } finally {
+        pendingLangReqCount = Math.max(0, pendingLangReqCount - 1);
+      }
     });
   }
 
@@ -628,8 +1011,15 @@
   segMode.querySelectorAll('.seg-btn').forEach((b) => {
     b.addEventListener('click', () => patchState({ mode: b.dataset.val }));
   });
+  if (segSingleMotion) {
+    segSingleMotion.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => patchState({ singleImageMotion: b.dataset.val }));
+    });
+  }
 
   selDisplay.addEventListener('change', () => {
+    const selectedDispOpt = selDisplay.options && selDisplay.selectedIndex >= 0 ? selDisplay.options[selDisplay.selectedIndex] : null;
+    selDisplay.title = (selectedDispOpt && selectedDispOpt.textContent) || '';
     const idx = parseInt(selDisplay.value, 10);
     if (Number.isInteger(idx)) patchState({ displayIndex: idx });
   });
@@ -638,14 +1028,84 @@
   swSfx.addEventListener('change', () => patchState({ sfxEnabled: swSfx.checked }));
   swMusic.addEventListener('change', () => patchState({ musicBarEnabled: swMusic.checked }));
   swLyrics.addEventListener('change', () => patchState({ lyricsEnabled: swLyrics.checked }));
+  if (swDesktopLyrics) {
+    swDesktopLyrics.addEventListener('change', () => {
+      const enabled = swDesktopLyrics.checked;
+      if (desktopLyricsOpts) desktopLyricsOpts.classList.toggle('is-open', enabled);
+      const patch = { desktopLyrics: { enabled } };
+      if (enabled && !swLyrics.checked) {
+        swLyrics.checked = true;
+        patch.lyricsEnabled = true;
+      }
+      patchState(patch);
+    });
+  }
+  if (swDlLock) {
+    swDlLock.addEventListener('change', () => patchState({ desktopLyrics: { locked: swDlLock.checked } }));
+  }
+  if (segDlSize) {
+    segDlSize.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => patchState({ desktopLyrics: { size: b.dataset.val } }));
+    });
+  }
+  if (segDlStyle) {
+    segDlStyle.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => patchState({ desktopLyrics: { style: b.dataset.val } }));
+    });
+  }
+  if (segDlLines) {
+    segDlLines.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => patchState({ desktopLyrics: { twoLine: b.dataset.val !== 'one' } }));
+    });
+  }
+  if (segDlColor) {
+    segDlColor.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => patchState({ desktopLyrics: { colorMode: b.dataset.val } }));
+    });
+  }
+  if (rngDlOpacity) {
+    let dlOpacityTimer = null;
+    const commitOpacity = () => {
+      const pct = Math.max(35, Math.min(100, parseInt(rngDlOpacity.value, 10) || 100));
+      if (valDlOpacity) valDlOpacity.textContent = `${pct}%`;
+      patchState({ desktopLyrics: { opacity: Number((pct / 100).toFixed(2)) } });
+    };
+    rngDlOpacity.addEventListener('input', () => {
+      const pct = Math.max(35, Math.min(100, parseInt(rngDlOpacity.value, 10) || 100));
+      if (valDlOpacity) valDlOpacity.textContent = `${pct}%`;
+      if (dlOpacityTimer) clearTimeout(dlOpacityTimer);
+      dlOpacityTimer = setTimeout(() => {
+        dlOpacityTimer = null;
+        commitOpacity();
+      }, 90);
+    });
+    rngDlOpacity.addEventListener('change', () => {
+      if (dlOpacityTimer) {
+        clearTimeout(dlOpacityTimer);
+        dlOpacityTimer = null;
+      }
+      commitOpacity();
+    });
+  }
+  if (swDlKeepHide) {
+    swDlKeepHide.addEventListener('change', () => patchState({ desktopLyrics: { keepOnPetHide: swDlKeepHide.checked } }));
+  }
+  if (btnDlResetPos) {
+    btnDlResetPos.addEventListener('click', () => {
+      patchState({ desktopLyrics: { xRatio: 0.5, yRatio: 0.06 } });
+      showToast(t('control.widgets.dlResetPosToast'));
+    });
+  }
   swBeat.addEventListener('change', () => patchState({ musicBeatEnabled: swBeat.checked }));
   swSedentary.addEventListener('change', () => patchState({ sedentaryEnabled: swSedentary.checked }));
   swFsHide.addEventListener('change', () => patchState({ fullscreenAutoHide: swFsHide.checked }));
   swEcoFps.addEventListener('change', () => patchState({ ecoIdleFps: swEcoFps.checked }));
   function renderUpdateState(u) {
     if (!u || !updateCard) return;
+    latestUpdateState = u;
+    if (latestData) latestData.updateState = u;
     const curVer = u.currentVersion || '2.0.0';
-    updTitle.textContent = `軟體同步更新（v${curVer}）`;
+    updTitle.textContent = t('control.update.title', { version: curVer });
     const isAvail = u.status === 'available';
     const isReady = u.status === 'ready-restart';
     const hasBadge = isAvail || isReady;
@@ -654,51 +1114,53 @@
     if (navSystemBtn) navSystemBtn.classList.toggle('has-badge', hasBadge);
 
     updPill.className = 'update-pill';
-    btnUpdCheck.disabled = u.status === 'checking' || u.status === 'downloading';
-    btnUpdAction.disabled = u.status === 'downloading';
+    btnUpdCheck.disabled = checkingUpdates || u.status === 'checking' || u.status === 'downloading';
+    btnUpdAction.disabled = actioningUpdate || u.status === 'downloading';
 
     if (u.status === 'checking') {
-      updPill.textContent = '檢查中…';
-      updSub.textContent = '正在連線 GitHub Releases 確認最新版本…';
+      updPill.textContent = t('control.update.pillChecking');
+      updSub.textContent = t('control.update.subChecking');
       btnUpdAction.style.display = 'none';
     } else if (u.status === 'downloading') {
-      updPill.textContent = '同步中…';
-      updSub.textContent = '正在下載輕量程式碼補丁並校驗完整性，請稍候…';
+      updPill.textContent = t('control.update.pillDownloading');
+      updSub.textContent = t('control.update.subDownloading');
       btnUpdAction.style.display = 'none';
     } else if (isReady) {
       updPill.classList.add('is-new');
-      updPill.textContent = `v${u.latestVersion} 已就緒`;
-      updSub.textContent = '更新檔案已套用並完成完整性校驗（角色與設定均已保留），重啟後立即生效。';
-      btnUpdAction.textContent = '立即重啟套用';
+      updPill.textContent = t('control.update.pillReady', { version: u.latestVersion });
+      updSub.textContent = t('control.update.subReady');
+      btnUpdAction.textContent = t('control.update.btnRelaunch');
       btnUpdAction.dataset.mode = 'relaunch';
       btnUpdAction.style.display = 'inline-flex';
     } else if (isAvail) {
       updPill.classList.add('is-new');
-      updPill.textContent = `發現新版 v${u.latestVersion}`;
+      updPill.textContent = t('control.update.pillAvailable', { version: u.latestVersion });
       if (u.requiresFullDownload) {
-        updSub.textContent = '此版本包含底層執行環境升級，請前往發佈頁面下載完整新版壓縮包。';
-        btnUpdAction.textContent = '前往下載新版';
+        updSub.textContent = t('control.update.subFullDownload');
+        btnUpdAction.textContent = t('control.update.btnOpenRelease');
         btnUpdAction.dataset.mode = 'open-release';
       } else {
-        const kb = u.patchSizeBytes ? `${Math.max(1, Math.round(u.patchSizeBytes / 1024))} KB` : '輕量補丁';
-        updSub.textContent = `可直接一鍵同步（${kb}），完全保留您的角色包、API Key 與設定。`;
-        btnUpdAction.textContent = '一鍵更新';
+        const sizeLabel = u.patchSizeBytes
+          ? `${Math.max(1, Math.round(u.patchSizeBytes / 1024))} KB`
+          : t('control.update.patchSizeFallback');
+        updSub.textContent = t('control.update.subAvailable', { size: sizeLabel });
+        btnUpdAction.textContent = t('control.update.btnInstall');
         btnUpdAction.dataset.mode = 'install';
       }
       btnUpdAction.style.display = 'inline-flex';
     } else if (u.status === 'up-to-date') {
       updPill.classList.add('is-ok');
-      updPill.textContent = '已是最新';
-      updSub.textContent = `目前執行的是最新版本 v${curVer}。`;
+      updPill.textContent = t('control.update.pillUpToDate');
+      updSub.textContent = t('control.update.subUpToDate', { version: curVer });
       btnUpdAction.style.display = 'none';
     } else if (u.status === 'error') {
       updPill.classList.add('is-err');
-      updPill.textContent = '檢查失敗';
-      updSub.textContent = u.error || '無法連線至 GitHub，請稍後再試。';
+      updPill.textContent = t('control.update.pillError');
+      updSub.textContent = u.error || t('control.update.subErrorFallback');
       btnUpdAction.style.display = 'none';
     } else {
-      updPill.textContent = '尚未檢查';
-      updSub.textContent = '連接 GitHub Releases 自動同步新版程式，完整保留您的角色包、API Key 與設定。';
+      updPill.textContent = t('control.update.pillIdle');
+      updSub.textContent = t('control.update.subIdle');
       btnUpdAction.style.display = 'none';
     }
 
@@ -707,12 +1169,12 @@
     updNotes.textContent = showNotes ? u.releaseNotes : '';
 
     if (u.lastCheckedAt) {
-      const t = new Date(u.lastCheckedAt);
-      const hh = String(t.getHours()).padStart(2, '0');
-      const mm = String(t.getMinutes()).padStart(2, '0');
-      updMeta.textContent = `上次檢查：${hh}:${mm}`;
+      const dt = new Date(u.lastCheckedAt);
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      updMeta.textContent = t('control.update.metaLastChecked', { time: `${hh}:${mm}` });
     } else {
-      updMeta.textContent = '來源：GitHub Releases';
+      updMeta.textContent = t('control.update.metaSource');
     }
   }
 
@@ -725,32 +1187,53 @@
 
   if (btnUpdCheck) {
     btnUpdCheck.addEventListener('click', async () => {
-      if (!api || !api.checkForUpdates) return;
-      const st = await api.checkForUpdates();
-      if (st) renderUpdateState(st);
-      if (st && st.status === 'up-to-date') showToast(`目前已是最新版本 v${st.currentVersion}`);
-      else if (st && st.status === 'available') showToast(`發現新版 v${st.latestVersion}`);
-      else if (st && st.status === 'error') showToast(st.error || '檢查更新失敗');
+      if (!api || !api.checkForUpdates || checkingUpdates) return;
+      checkingUpdates = true;
+      btnUpdCheck.disabled = true;
+      try {
+        const st = await api.checkForUpdates();
+        if (st) renderUpdateState(st);
+        if (st && st.status === 'ready-restart') showToast(t('control.toast.updateReadyRestart', { version: st.latestVersion }));
+        else if (st && st.status === 'up-to-date') showToast(t('control.toast.updateUpToDate', { version: st.currentVersion }));
+        else if (st && st.status === 'available') showToast(t('control.toast.updateAvailable', { version: st.latestVersion }));
+        else if (st && st.status === 'error') showToast(st.error || t('control.toast.updateCheckFailed'));
+      } catch (err) {
+        showToast((err && err.message) || t('control.toast.updateCheckFailed'));
+      } finally {
+        checkingUpdates = false;
+        const status = latestUpdateState && latestUpdateState.status;
+        btnUpdCheck.disabled = status === 'checking' || status === 'downloading';
+      }
     });
   }
 
   if (btnUpdAction) {
     btnUpdAction.addEventListener('click', async () => {
-      if (!api) return;
+      if (!api || actioningUpdate) return;
       const mode = btnUpdAction.dataset.mode;
-      if (mode === 'relaunch' && api.relaunchApp) {
-        await api.relaunchApp();
-        return;
-      }
-      if (mode === 'open-release' && api.openReleasePage) {
-        await api.openReleasePage();
-        return;
-      }
-      if (mode === 'install' && api.installUpdate) {
-        const res = await api.installUpdate();
-        if (res && res.state) renderUpdateState(res.state);
-        if (res && res.ok) showToast(`已同步 v${res.version}，點擊「立即重啟套用」即可生效`);
-        else if (res && res.error) showToast(res.error);
+      actioningUpdate = true;
+      btnUpdAction.disabled = true;
+      try {
+        if (mode === 'relaunch' && api.relaunchApp) {
+          await api.relaunchApp();
+          return;
+        }
+        if (mode === 'open-release' && api.openReleasePage) {
+          await api.openReleasePage();
+          return;
+        }
+        if (mode === 'install' && api.installUpdate) {
+          const res = await api.installUpdate();
+          if (res && res.state) renderUpdateState(res.state);
+          if (res && res.ok) showToast(t('control.toast.updateSynced', { version: res.version }));
+          else if (res && res.error) showToast(res.error);
+        }
+      } catch (err) {
+        showToast((err && err.message) || t('control.toast.updateActionFailed'));
+      } finally {
+        actioningUpdate = false;
+        const status = latestUpdateState && latestUpdateState.status;
+        btnUpdAction.disabled = status === 'downloading';
       }
     });
   }
@@ -761,22 +1244,85 @@
     });
   }
 
+  // === Bind Extracted Shortcuts & Diagnostics Panel Events ===
+  shortcutsPanel.bindEvents();
+  diagnosticsPanel.bindEvents();
+
   // Pomodoro quick toggle
   btnPomoToggle.addEventListener('click', async () => {
+    if (!api || pomoPending) return;
+    pomoPending = true;
+    btnPomoToggle.disabled = true;
     const active = Boolean(latestData && latestData.state && latestData.state.pomodoroActive);
-    const res = await api.runAction({ action: 'start-pomodoro', mode: active ? 'stop' : 'focus', minutes: 25 });
-    if (res && res.message) showToast(res.message);
+    try {
+      const res = await api.runAction({ action: 'start-pomodoro', mode: active ? 'stop' : 'focus', minutes: 25 });
+      if (res && res.ok) {
+        const nextActive = !active;
+        if (latestData && latestData.state) latestData.state.pomodoroActive = nextActive;
+        btnPomoToggle.textContent = nextActive
+          ? t('control.widgets.btnPomoStop')
+          : t('control.widgets.btnPomoStart');
+        if (res.message) showToast(res.message);
+      } else if (res && (res.error || res.message)) {
+        showToast(res.error || res.message);
+      }
+    } catch (err) {
+      showToast((err && err.message) || t('control.toast.pomoToggleFailed'));
+    } finally {
+      pomoPending = false;
+      btnPomoToggle.disabled = false;
+    }
   });
+
+  // Restore default character
+  if (btnRestoreDefault) {
+    btnRestoreDefault.addEventListener('click', async () => {
+      if (!api || switchingChar) return;
+      switchingChar = true;
+      btnRestoreDefault.disabled = true;
+      try {
+        const res = await api.runAction({ action: 'switch-char', id: 'mask_girl' });
+        if (res && res.ok) {
+          if (res.data) applyState(res.data, false);
+          showToast(t('control.toast.charRestored'));
+        } else {
+          showToast((res && (res.error || res.message)) || t('control.toast.charRestoreFailed'));
+        }
+      } catch (err) {
+        showToast((err && err.message) || t('control.toast.charRestoreFailed'));
+      } finally {
+        switchingChar = false;
+        const curId = latestData && latestData.state && latestData.state.characterId;
+        const hasDef = Boolean(latestData && Array.isArray(latestData.characters) && latestData.characters.some((c) => c.id === 'mask_girl'));
+        btnRestoreDefault.disabled = !hasDef || curId === 'mask_girl';
+      }
+    });
+  }
 
   // .chibipack one-click drag & drop + file picker installer
   async function handleInstallChibiPack(filePath = '') {
-    if (!api || !api.installChibiPack) return;
-    const res = await api.installChibiPack(filePath);
-    if (res && res.ok) {
-      if (res.data) applyState(res.data, false);
-      showToast(`已安裝並切換角色：${res.name || res.id}`);
-    } else if (res && !res.canceled) {
-      showToast((res && res.error) || '安裝 .chibipack 失敗');
+    if (!api || !api.installChibiPack || installingPack) return;
+    installingPack = true;
+    if (btnInstallChibiPack) btnInstallChibiPack.disabled = true;
+    try {
+      const res = await api.installChibiPack(filePath);
+      if (res && res.ok) {
+        if (res.data) applyState(res.data, false);
+        showToast(
+          res.kind === 'single-png'
+            ? t('control.toast.pngInstalled', { name: res.name || res.id })
+            : res.personaApplied
+              ? t('control.toast.packInstalledWithPersona', { name: res.name || res.id })
+              : t('control.toast.packInstalled', { name: res.name || res.id })
+        );
+      } else if (res && !res.canceled) {
+        showToast((res && res.error) || t('control.toast.packInstallFailed'));
+      }
+    } catch (err) {
+      showToast((err && err.message) || t('control.toast.packInstallFailed'));
+    } finally {
+      installingPack = false;
+      if (btnInstallChibiPack) btnInstallChibiPack.disabled = false;
     }
   }
 
@@ -789,8 +1335,10 @@
       e.preventDefault();
       chibipackDropzone.classList.add('is-dragover');
     });
-    chibipackDropzone.addEventListener('dragleave', () => {
-      chibipackDropzone.classList.remove('is-dragover');
+    chibipackDropzone.addEventListener('dragleave', (e) => {
+      if (!e.relatedTarget || !chibipackDropzone.contains(e.relatedTarget)) {
+        chibipackDropzone.classList.remove('is-dragover');
+      }
     });
     chibipackDropzone.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -799,7 +1347,7 @@
       if (!file) return;
       const fp = api && api.getPathForFile ? api.getPathForFile(file) : '';
       if (!fp) {
-        showToast('無法取得檔案路徑，請改點「選擇檔案安裝」');
+        showToast(t('control.toast.packPathUnavailable'));
         return;
       }
       handleInstallChibiPack(fp);
@@ -807,62 +1355,208 @@
   }
 
   // Dialogues script drawer save / close
+  [dlgEnHourly, dlgEnHeadpat, dlgEnCheek, dlgEnHolidays, dlgHeadpat, dlgCheek, dlgMorning, dlgEvening].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('input', () => { dlgDirty = true; });
+    el.addEventListener('change', () => { dlgDirty = true; });
+  });
+
   if (dlgClose && dlgDrawer) {
-    dlgClose.addEventListener('click', () => dlgDrawer.classList.remove('is-open'));
+    dlgClose.addEventListener('click', () => {
+      dlgLoadSeq++;
+      editingDialogueCharId = '';
+      editingDialogueLocale = '';
+      dlgDirty = false;
+      dlgDrawer.classList.remove('is-open');
+    });
   }
   if (dlgSave) {
     dlgSave.addEventListener('click', async () => {
-      if (!editingDialogueCharId || !api || !api.saveDialogues) return;
+      if (!editingDialogueCharId || !api || !api.saveDialogues || dlgSaving) return;
+      dlgSaving = true;
+      dlgSave.disabled = true;
+      const targetCharId = editingDialogueCharId;
+      const activeLocale = editingDialogueLocale || getActiveDialogueLocale();
       const splitLines = (v) =>
         String(v || '')
           .split(/\r?\n/)
           .map((s) => s.trim())
           .filter(Boolean);
-      const base = editingDialogueCache || {};
-      const nextDlg = {
-        ...base,
+      const base = editingDialogueCache && typeof editingDialogueCache === 'object' ? editingDialogueCache : {};
+      const hasLocales = Boolean(base.locales && typeof base.locales === 'object' && !Array.isArray(base.locales));
+      const fallbackDef =
+        window.ChibiPresets && typeof window.ChibiPresets.getDefaultDialogues === 'function'
+          ? window.ChibiPresets.getDefaultDialogues(activeLocale)
+          : null;
+      const pickOrDefault = (rawVal, defArr) => {
+        const lines = splitLines(rawVal);
+        if (lines.length > 0) return lines;
+        return Array.isArray(defArr) ? defArr.slice() : lines;
+      };
+
+      const editedPatch = {
         enableHourly: dlgEnHourly.checked,
         enableHeadpat: dlgEnHeadpat.checked,
         enableCheekPinch: dlgEnCheek.checked,
         enableHolidays: dlgEnHolidays.checked,
-        headpat: splitLines(dlgHeadpat.value),
-        cheekPinch: splitLines(dlgCheek.value),
-        hourly: {
-          ...(base.hourly || {}),
-          morning: splitLines(dlgMorning.value),
-          lateNight: splitLines(dlgEvening.value),
-        },
+        headpat: hasLocales ? pickOrDefault(dlgHeadpat.value, fallbackDef && fallbackDef.headpat) : splitLines(dlgHeadpat.value),
+        cheekPinch: hasLocales ? pickOrDefault(dlgCheek.value, fallbackDef && fallbackDef.cheekPinch) : splitLines(dlgCheek.value),
       };
-      const res = await api.saveDialogues(editingDialogueCharId, nextDlg);
-      if (res && res.ok) {
-        editingDialogueCache = res.dialogues;
-        showToast('已儲存角色台詞劇本並即時生效');
+      const editedMorning = hasLocales
+        ? pickOrDefault(dlgMorning.value, fallbackDef && fallbackDef.hourly && fallbackDef.hourly.morning)
+        : splitLines(dlgMorning.value);
+      const editedEvening = hasLocales
+        ? pickOrDefault(dlgEvening.value, fallbackDef && fallbackDef.hourly && fallbackDef.hourly.lateNight)
+        : splitLines(dlgEvening.value);
+
+      let nextDlg;
+      if (hasLocales) {
+        const nextLocales = {};
+        for (const [lang, branch] of Object.entries(base.locales)) {
+          if (branch && typeof branch === 'object' && !Array.isArray(branch)) {
+            nextLocales[lang] = {
+              ...branch,
+              hourly: branch.hourly && typeof branch.hourly === 'object' ? { ...branch.hourly } : undefined,
+              holidays: branch.holidays && typeof branch.holidays === 'object' ? { ...branch.holidays } : undefined,
+            };
+          }
+        }
+        const curBranch =
+          nextLocales[activeLocale] && typeof nextLocales[activeLocale] === 'object'
+            ? nextLocales[activeLocale]
+            : {};
+        const updatedBranch = {
+          ...(fallbackDef || {}),
+          ...curBranch,
+          ...editedPatch,
+          hourly: {
+            ...((fallbackDef && fallbackDef.hourly) || {}),
+            ...(curBranch.hourly && typeof curBranch.hourly === 'object' ? curBranch.hourly : {}),
+            morning: editedMorning,
+            lateNight: editedEvening,
+          },
+          holidays: {
+            ...((fallbackDef && fallbackDef.holidays) || {}),
+            ...(curBranch.holidays && typeof curBranch.holidays === 'object' ? curBranch.holidays : {}),
+          },
+        };
+        nextLocales[activeLocale] = updatedBranch;
+        nextDlg = {
+          ...base,
+          ...updatedBranch,
+          hourly: { ...updatedBranch.hourly },
+          holidays: { ...updatedBranch.holidays },
+          locales: nextLocales,
+        };
       } else {
-        showToast((res && res.error) || '儲存劇本失敗');
+        nextDlg = {
+          ...base,
+          ...editedPatch,
+          hourly: {
+            ...(base.hourly && typeof base.hourly === 'object' ? base.hourly : {}),
+            morning: editedMorning,
+            lateNight: editedEvening,
+          },
+        };
+      }
+
+      try {
+        const res = await api.saveDialogues(targetCharId, nextDlg);
+        if (res && res.ok) {
+          if (editingDialogueCharId === targetCharId && res.dialogues) {
+            editingDialogueCache = res.dialogues;
+            editingDialogueLocale = getActiveDialogueLocale();
+            dlgDirty = false;
+            fillDialogueForm(res.dialogues);
+          }
+          showToast(t('control.toast.dialoguesSaved'));
+        } else {
+          showToast((res && res.error) || t('control.toast.dialoguesSaveFailed'));
+        }
+      } catch (err) {
+        showToast((err && err.message) || t('control.toast.dialoguesSaveFailed'));
+      } finally {
+        dlgSaving = false;
+        dlgSave.disabled = false;
       }
     });
   }
 
   // Generic action buttons
   document.querySelectorAll('[data-act]').forEach((btn) => {
+    let busy = false;
     btn.addEventListener('click', async () => {
+      if (!api || busy) return;
+      busy = true;
+      btn.disabled = true;
       const act = btn.dataset.act;
-      const res = await api.runAction({ action: act });
-      if (res && res.data) applyState(res.data, false);
-      if (res && res.message) showToast(res.message);
+      if (act === 'rescan-plugins') pluginsPanel.clearDirtyIds();
+      try {
+        const res = await api.runAction({ action: act });
+        if (res && res.data) applyState(res.data, false, act === 'rescan-plugins');
+        if (res && res.message) showToast(res.message);
+        else if (res && res.ok === false && res.error) showToast(res.error);
+      } catch (err) {
+        showToast((err && err.message) || t('control.toast.actionFailed'));
+      } finally {
+        busy = false;
+        btn.disabled = false;
+      }
     });
   });
 
   // AI Form Logic
+  function renderAiStatus() {
+    if (!aiStatusMsg) return;
+    if (!aiStatusState) {
+      aiStatusMsg.className = 'status-msg';
+      aiStatusMsg.textContent = '';
+      return;
+    }
+    aiStatusMsg.className = aiStatusState.cls ? `status-msg ${aiStatusState.cls}` : 'status-msg';
+    aiStatusMsg.textContent = aiStatusState.key
+      ? t(aiStatusState.key, aiStatusState.vars)
+      : String(aiStatusState.raw || '');
+  }
+
+  function setAiStatusKey(key, vars = null, cls = '') {
+    aiStatusState = { key, vars, raw: '', cls };
+    renderAiStatus();
+  }
+
+  function setAiStatusRaw(raw, cls = '') {
+    aiStatusState = raw ? { key: '', vars: null, raw: String(raw), cls } : null;
+    renderAiStatus();
+  }
+
+  function cancelInFlightAiProbes() {
+    modelsReqSeq++;
+    testConnReqSeq++;
+    if (aiFetchModels) aiFetchModels.disabled = false;
+    if (aiTestConn) aiTestConn.disabled = false;
+  }
+
   const markAiDirty = () => { aiDirty = true; };
   aiProvider.addEventListener('change', () => {
     markAiDirty();
-    const p = PROVIDERS[aiProvider.value];
+    cancelInFlightAiProbes();
+    const p = getProviders()[aiProvider.value];
     if (p && p.baseUrl) {
       aiBaseUrl.value = p.baseUrl;
       if (p.model) aiModel.value = p.model;
     }
+    aiProvider.title = (p && p.hint) || '';
     aiModelChips.textContent = '';
+  });
+  aiBaseUrl.addEventListener('input', () => {
+    cancelInFlightAiProbes();
+  });
+  aiApiKey.addEventListener('input', () => {
+    cancelInFlightAiProbes();
+  });
+  aiModel.addEventListener('input', () => {
+    testConnReqSeq++;
+    if (aiTestConn) aiTestConn.disabled = false;
   });
   [aiBaseUrl, aiApiKey, aiModel, aiPersona, swAiCtx, swAiTools, swAiSys].forEach((el) => {
     el.addEventListener('input', markAiDirty);
@@ -870,14 +1564,17 @@
   });
 
   aiPersona.addEventListener('input', () => {
+    currentPersonaPreset = 'custom';
     aiPersonaCount.textContent = `${aiPersona.value.length} / 4000`;
   });
 
   document.querySelectorAll('[data-persona]').forEach((chip) => {
     chip.addEventListener('click', () => {
       const key = chip.dataset.persona;
-      const presets = (window.ChibiPresets && window.ChibiPresets.PERSONA_PRESETS) || {};
-      aiPersona.value = (key && presets[key] && presets[key].text) || '';
+      const presets = getPersonas();
+      const resolvedKey = key === 'clear' ? 'lively' : key;
+      currentPersonaPreset = resolvedKey && presets[resolvedKey] ? resolvedKey : 'custom';
+      aiPersona.value = (resolvedKey && presets[resolvedKey] && presets[resolvedKey].text) || '';
       aiPersonaCount.textContent = `${aiPersona.value.length} / 4000`;
       markAiDirty();
     });
@@ -886,128 +1583,225 @@
   aiKeyEye.addEventListener('click', () => {
     const show = aiApiKey.type === 'password';
     aiApiKey.type = show ? 'text' : 'password';
-    aiKeyEye.textContent = show ? '隱藏' : '顯示';
+    aiKeyEye.textContent = show ? t('control.ai.keyHide') : t('control.ai.keyShow');
   });
 
   aiKeyPaste.addEventListener('click', async () => {
     if (!api) return;
-    const text = await api.readClipboard();
-    if (text) {
-      aiApiKey.value = text;
-      markAiDirty();
-      showToast('已貼上金鑰');
-    } else {
-      showToast('剪貼簿目前沒有文字');
+    try {
+      const text = await api.readClipboard();
+      if (text) {
+        aiApiKey.value = text;
+        cancelInFlightAiProbes();
+        markAiDirty();
+        showToast(t('control.toast.keyPasted'));
+      } else {
+        showToast(t('control.toast.clipboardEmpty'));
+      }
+    } catch (_) {
+      showToast(t('control.toast.clipboardReadFailed'));
     }
   });
 
+  let reencrypting = false;
   aiReencrypt.addEventListener('click', async () => {
-    if (!api) return;
-    const res = await api.reencryptKey();
-    if (res && res.ok) {
-      showToast('金鑰已重新完成系統級加密');
-      aiSecWarn.classList.remove('is-visible');
-      aiKeyStatus.textContent = '已透過 Windows 系統級加密保護';
-    } else {
-      showToast((res && res.error) || '重新加密失敗');
+    if (!api || reencrypting) return;
+    reencrypting = true;
+    aiReencrypt.disabled = true;
+    try {
+      const res = await api.reencryptKey();
+      if (res && res.ok) {
+        showToast(t('control.toast.reencrypted'));
+        aiSecWarn.classList.remove('is-visible');
+        aiKeyStatus.textContent = getLocalizedEncryptionLabel();
+      } else {
+        showToast((res && res.error) || t('control.toast.reencryptFailed'));
+      }
+    } catch (err) {
+      showToast((err && err.message) || t('control.toast.reencryptFailed'));
+    } finally {
+      reencrypting = false;
+      aiReencrypt.disabled = false;
     }
   });
 
   function buildAiDraft() {
-    return {
+    return aiSettingsShared.buildAiDraftConfig({
       provider: aiProvider.value,
-      baseUrl: aiBaseUrl.value.trim(),
-      model: aiModel.value.trim(),
-      apiKey: aiApiKey.value.trim() || undefined,
+      baseUrl: aiBaseUrl.value,
+      model: aiModel.value,
+      apiKey: aiApiKey.value,
+      personaPreset: currentPersonaPreset,
       persona: aiPersona.value,
       allowContext: swAiCtx.checked,
       allowTools: swAiTools.checked,
       allowSystemTools: swAiSys.checked,
-    };
+    });
   }
 
   aiFetchModels.addEventListener('click', async () => {
     if (!api) return;
+    const mySeq = ++modelsReqSeq;
     aiFetchModels.disabled = true;
-    aiStatusMsg.className = 'status-msg';
-    aiStatusMsg.textContent = '正在讀取可用模型列表...';
+    setAiStatusKey('control.ai.statusFetchingModels');
     try {
       const res = await api.listModels(buildAiDraft());
+      if (mySeq !== modelsReqSeq) return;
       aiModelChips.textContent = '';
       if (res && res.ok && Array.isArray(res.models) && res.models.length > 0) {
-        res.models.slice(0, 12).forEach((m) => {
-          const c = document.createElement('button');
-          c.type = 'button';
-          c.className = 'chip';
-          c.textContent = m;
-          c.addEventListener('click', () => {
+        aiSettingsShared.renderModelChips(aiModelChips, res.models, {
+          maxCount: 12,
+          onSelect: (m) => {
             aiModel.value = m;
+            testConnReqSeq++;
+            if (aiTestConn) aiTestConn.disabled = false;
             markAiDirty();
-          });
-          aiModelChips.appendChild(c);
+          },
         });
-        aiStatusMsg.className = 'status-msg is-ok';
-        aiStatusMsg.textContent = `已載入 ${res.models.length} 個可用模型，點選標籤即可套用。`;
+        setAiStatusKey('control.ai.statusModelsLoaded', { count: res.models.length }, 'is-ok');
+        showToast(t('control.ai.statusModelsLoaded', { count: res.models.length }));
+      } else if (res && res.error) {
+        setAiStatusRaw(res.error, 'is-err');
+        showToast(res.error, 3600);
       } else {
-        aiStatusMsg.className = 'status-msg is-err';
-        aiStatusMsg.textContent = (res && res.error) || '未能取得模型清單，請檢查金鑰與網址。';
+        setAiStatusKey('control.ai.statusModelsFailed', null, 'is-err');
+        showToast(t('control.ai.statusModelsFailed'), 3200);
+      }
+    } catch (err) {
+      if (mySeq !== modelsReqSeq) return;
+      const cleanErr = aiSettingsShared.cleanIpcError(err);
+      if (cleanErr) {
+        setAiStatusRaw(cleanErr, 'is-err');
+        showToast(cleanErr, 3600);
+      } else {
+        setAiStatusKey('control.ai.statusModelsFailed', null, 'is-err');
+        showToast(t('control.ai.statusModelsFailed'), 3200);
       }
     } finally {
-      aiFetchModels.disabled = false;
+      if (mySeq === modelsReqSeq) aiFetchModels.disabled = false;
     }
   });
 
   aiTestConn.addEventListener('click', async () => {
     if (!api) return;
+    const mySeq = ++testConnReqSeq;
     aiTestConn.disabled = true;
-    aiStatusMsg.className = 'status-msg';
-    aiStatusMsg.textContent = '正在測試連線...';
+    setAiStatusKey('control.ai.statusTestingConn');
     try {
       const res = await api.testConnection(buildAiDraft());
+      if (mySeq !== testConnReqSeq) return;
       if (res && res.ok) {
-        aiStatusMsg.className = 'status-msg is-ok';
-        aiStatusMsg.textContent = `連線成功（${res.latencyMs || 0} ms）`;
+        setAiStatusKey('control.ai.statusConnOk', { ms: res.latencyMs || 0 }, 'is-ok');
+        showToast(t('control.ai.statusConnOk', { ms: res.latencyMs || 0 }));
+      } else if (res && res.error) {
+        setAiStatusRaw(res.error, 'is-err');
+        showToast(res.error, 3600);
       } else {
-        aiStatusMsg.className = 'status-msg is-err';
-        aiStatusMsg.textContent = (res && res.error) || '連線失敗，請檢查 API 設定。';
+        setAiStatusKey('control.ai.statusConnFailed', null, 'is-err');
+        showToast(t('control.ai.statusConnFailed'), 3200);
+      }
+    } catch (err) {
+      if (mySeq !== testConnReqSeq) return;
+      const cleanErr = aiSettingsShared.cleanIpcError(err);
+      if (cleanErr) {
+        setAiStatusRaw(cleanErr, 'is-err');
+        showToast(cleanErr, 3600);
+      } else {
+        setAiStatusKey('control.ai.statusConnFailed', null, 'is-err');
+        showToast(t('control.ai.statusConnFailed'), 3200);
       }
     } finally {
-      aiTestConn.disabled = false;
+      if (mySeq === testConnReqSeq) aiTestConn.disabled = false;
     }
   });
 
   aiSaveBtn.addEventListener('click', async () => {
     if (!api) return;
+    cancelInFlightAiProbes();
     aiSaveBtn.disabled = true;
     try {
       const saved = await api.saveAiConfig(buildAiDraft());
+      aiApiKey.type = 'password';
+      if (aiKeyEye) aiKeyEye.textContent = t('control.ai.keyShow');
       if (saved) applyAiConfig(saved);
-      aiStatusMsg.className = 'status-msg is-ok';
-      aiStatusMsg.textContent = 'AI 設定已安全儲存。';
-      showToast('已儲存 AI 設定');
+      setAiStatusKey('control.ai.statusSaved', null, 'is-ok');
+      showToast(t('control.toast.aiSaved'));
     } catch (err) {
-      aiStatusMsg.className = 'status-msg is-err';
-      aiStatusMsg.textContent = err.message || '儲存失敗';
+      const cleanErr = aiSettingsShared.cleanIpcError(err);
+      if (cleanErr) setAiStatusRaw(cleanErr, 'is-err');
+      else setAiStatusKey('control.ai.statusSaveFailed', null, 'is-err');
     } finally {
       aiSaveBtn.disabled = false;
     }
   });
+
+  function refreshLocalizedDynamicUi() {
+    if (selLanguage && i18n && pendingLangReqCount === 0) {
+      selLanguage.value = i18n.getSetting();
+    }
+    syncPresetUiLabels();
+    pluginsPanel.refreshDatePickerLocale();
+    renderAiStatus();
+    if (aiKeyEye && aiApiKey) {
+      aiKeyEye.textContent = aiApiKey.type === 'text' ? t('control.ai.keyHide') : t('control.ai.keyShow');
+    }
+    if (editingDialogueCharId && dlgTitle && latestData && Array.isArray(latestData.characters)) {
+      const ch = latestData.characters.find((c) => c.id === editingDialogueCharId);
+      dlgTitle.textContent = t('control.characters.dlgTitleFor', { name: (ch && ch.name) || editingDialogueCharId });
+      if (!dlgDirty && editingDialogueCache && editingDialogueCache.locales) {
+        const nextLoc = getActiveDialogueLocale();
+        const branch = editingDialogueCache.locales[nextLoc];
+        if (branch && typeof branch === 'object') {
+          editingDialogueLocale = nextLoc;
+          fillDialogueForm(branch);
+        }
+      }
+    }
+    if (latestData) {
+      lastCharsSig = '';
+      shortcutsPanel.clearInlineError();
+      applyState(latestData, !aiDirty, false);
+    } else if (latestUpdateState) {
+      renderUpdateState(latestUpdateState);
+    }
+    if (diagnosticsPanel.getLatestState()) {
+      diagnosticsPanel.render(diagnosticsPanel.getLatestState());
+    }
+  }
 
   // IPC Subscriptions
   if (api) {
     api.onStateSync((data) => applyState(data, !aiDirty));
     api.onSetTab((tab) => setTab(tab));
     if (api.onUpdateState) api.onUpdateState((st) => renderUpdateState(st));
-    api.getAll().then((data) => applyState(data, true)).catch(() => {});
+    const i18nReady = i18n
+      ? i18n.init(api, () => refreshLocalizedDynamicUi(), { prehydrate: true, deferReady: true })
+      : Promise.resolve();
+    i18nReady.finally(() => {
+      if (latestData) {
+        refreshLocalizedDynamicUi();
+        if (i18n && typeof i18n.markReady === 'function') i18n.markReady();
+        return;
+      }
+      api
+        .getAll()
+        .then((data) => applyState(data, !aiDirty))
+        .catch(() => {})
+        .finally(() => {
+          if (i18n && typeof i18n.markReady === 'function') i18n.markReady();
+        });
+    });
   }
 
-  // QC Hook for real Electron visual inspection
-  window.__controlQC = {
-    setTheme: (t, custom) => {
-      if (custom) syncCustomPickers(custom);
-      syncControlTheme(t, custom);
-    },
-    setTab: (tab) => setTab(tab),
-    setDemoData: (data) => applyState(data, true),
-  };
+  // QC Hook for real Electron visual inspection (only enabled under QC flag)
+  if (api && api.qcEnabled) {
+    window.__controlQC = {
+      setTheme: (t, custom) => {
+        if (custom) syncCustomPickers(custom);
+        syncControlTheme(t, custom);
+      },
+      setTab: (tab) => setTab(tab),
+      setDemoData: (data) => applyState(data, true),
+    };
+  }
 })();

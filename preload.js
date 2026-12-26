@@ -1,5 +1,32 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+function subscribe(channel, cb) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = (_event, data) => cb(data);
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
+function subscribeNoArgs(channel, cb) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = () => cb();
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
+function subscribeMapped(channel, cb, mapFn) {
+  if (typeof cb !== 'function') return () => {};
+  const handler = (_event, data) => cb(mapFn(data));
+  ipcRenderer.on(channel, handler);
+  return () => {
+    ipcRenderer.removeListener(channel, handler);
+  };
+}
+
 contextBridge.exposeInMainWorld('petAPI', {
   getInit: () => ipcRenderer.invoke('pet:get-init'),
   setIgnoreMouse: (ignore) => ipcRenderer.send('pet:set-ignore-mouse', Boolean(ignore)),
@@ -7,63 +34,41 @@ contextBridge.exposeInMainWorld('petAPI', {
   notifyPosture: (posture) => ipcRenderer.send('pet:posture-changed', posture),
   notifyPosition: (xRatio) => ipcRenderer.send('pet:position-changed', xRatio),
   showContextMenu: () => ipcRenderer.send('pet:show-context-menu'),
+  debugLog: (line) =>
+    ipcRenderer.send(
+      'pet:debug-log',
+      String(line == null ? '' : line)
+        .replace(/[\r\n\0]+/g, ' ')
+        .slice(0, 2400)
+    ),
+  onDiagDumpRequest: (cb) => subscribe('pet:diag-dump-request', cb),
+  onDiagRecording: (cb) => subscribe('pet:diag-recording', cb),
   sendMediaCmd: (cmd) => ipcRenderer.send('pet:media-cmd', String(cmd || '')),
   toggleMusicBeat: (enabled) => ipcRenderer.send('pet:music-beat-toggle', Boolean(enabled)),
+  updateDesktopLyrics: (patch) =>
+    ipcRenderer.send('pet:desktop-lyrics-update', patch && typeof patch === 'object' ? patch : {}),
   dismissWelcome: () => ipcRenderer.send('pet:welcome-dismissed'),
   notifyPomodoroState: (state) => ipcRenderer.send('pet:pomodoro-state', state),
   openPluginUrl: (url) => ipcRenderer.send('pet:open-plugin-url', String(url || '')),
-  onState: (callback) => {
-    ipcRenderer.on('pet:state', (_event, state) => callback(state));
-  },
-  onWorkAreaChanged: (callback) => {
-    ipcRenderer.on('pet:workarea-changed', (_event, area) => callback(area));
-  },
-  onResetPosition: (callback) => {
-    ipcRenderer.on('pet:reset-position', () => callback());
-  },
-  onResetPointer: (callback) => {
-    ipcRenderer.on('pet:reset-pointer', () => callback());
-  },
-  onGlobalCursor: (callback) => {
-    ipcRenderer.on('pet:global-cursor', (_event, pos) => callback(pos));
-  },
-  onMediaUpdate: (callback) => {
-    ipcRenderer.on('pet:media-update', (_event, media) => callback(media));
-  },
-  onLyricsUpdate: (callback) => {
-    ipcRenderer.on('pet:lyrics-update', (_event, payload) => callback(payload));
-  },
-  onPomodoroCmd: (callback) => {
-    ipcRenderer.on('pet:pomodoro-cmd', (_event, cmd) => callback(cmd));
-  },
-  onSedentaryNudge: (callback) => {
-    ipcRenderer.on('pet:sedentary-nudge', (_event, data) => callback(data));
-  },
-  onCelebrate: (callback) => {
-    ipcRenderer.on('pet:celebrate', () => callback());
-  },
-  onCharacterChanged: (callback) => {
-    ipcRenderer.on('pet:character-changed', (_event, pack) => callback(pack));
-  },
-  onEcoPause: (callback) => {
-    ipcRenderer.on('pet:eco-pause', (_event, paused) => callback(Boolean(paused)));
-  },
-  onPreviewWidget: (callback) => {
-    ipcRenderer.on('pet:preview-widget', (_event, kind) => callback(kind));
-  },
-  onShowWelcome: (callback) => {
-    ipcRenderer.on('pet:show-welcome', () => callback());
-  },
-  onToast: (callback) => {
-    ipcRenderer.on('pet:toast', (_event, text) => callback(text));
-  },
-  onAiEmotion: (callback) => {
-    ipcRenderer.on('pet:ai-emotion', (_event, emotion) => callback(emotion));
-  },
-  onPluginsUpdate: (callback) => {
-    ipcRenderer.on('pet:plugins-update', (_event, widgets) => callback(widgets));
-  },
-  onDialoguesUpdate: (callback) => {
-    ipcRenderer.on('pet:dialogues-update', (_event, dlg) => callback(dlg));
-  },
+  runPluginAction: (req) => ipcRenderer.send('pet:run-plugin-action', req && typeof req === 'object' ? req : {}),
+  onState: (cb) => subscribe('pet:state', cb),
+  onWorkAreaChanged: (cb) => subscribe('pet:workarea-changed', cb),
+  onResetPosition: (cb) => subscribeNoArgs('pet:reset-position', cb),
+  onResetPointer: (cb) => subscribeNoArgs('pet:reset-pointer', cb),
+  onGlobalCursor: (cb) => subscribe('pet:global-cursor', cb),
+  onMediaUpdate: (cb) => subscribe('pet:media-update', cb),
+  onLyricsUpdate: (cb) => subscribe('pet:lyrics-update', cb),
+  onPomodoroCmd: (cb) => subscribe('pet:pomodoro-cmd', cb),
+  onSedentaryNudge: (cb) => subscribe('pet:sedentary-nudge', cb),
+  onCelebrate: (cb) => subscribeNoArgs('pet:celebrate', cb),
+  onCharacterChanged: (cb) => subscribe('pet:character-changed', cb),
+  onEcoPause: (cb) => subscribeMapped('pet:eco-pause', cb, (paused) => Boolean(paused)),
+  onPreviewWidget: (cb) => subscribe('pet:preview-widget', cb),
+  onShowWelcome: (cb) => subscribeNoArgs('pet:show-welcome', cb),
+  onToast: (cb) => subscribe('pet:toast', cb),
+  onAiEmotion: (cb) => subscribe('pet:ai-emotion', cb),
+  onPluginsUpdate: (cb) => subscribe('pet:plugins-update', cb),
+  onDialoguesUpdate: (cb) => subscribe('pet:dialogues-update', cb),
+  getI18nState: () => ipcRenderer.invoke('i18n:get-state'),
+  onI18nChanged: (cb) => subscribe('i18n:changed', cb),
 });

@@ -28,20 +28,20 @@
 ## 核心功能 / Key Features
 
 1. **WebGL2 動態物理引擎與視覺化工作台**
-   - 支援 1～9 張透明去背 PNG；工作台支援 2× 臉部縮放點選眼珠／臉頰／基準線、即時轉眼測試與一鍵打包 `.chibipack`。
-   - 支援待機降幀（30fps / 60fps）、全螢幕遊戲與影片自動隱藏停渲染、多螢幕停靠與滑鼠穿透鎖定。
-   - 支援 GitHub Releases **一鍵同步更新**（右鍵選單或控制中心內建檢查更新，下載輕量程式碼補丁並以 SHA-256 校驗套用，完整保留使用者角色包與設定）。
+   - 支援 1～9 張透明去背 PNG、單圖無果凍精靈模式、參數化骨架與高舉分層渲染；工作台支援 2× 臉部縮放點選眼珠／臉頰／基準線、即時轉眼測試與一鍵打包 `.chibipack`。
+   - 支援待機降幀（30fps / 60fps）、電源省電適配、全螢幕遊戲與影片自動隱藏停渲染、多螢幕停靠與滑鼠穿透鎖定。
+   - 支援 **三語即時切換**（繁體中文／簡體中文／English）與 GitHub Releases **一鍵同步更新**（SHA-256 校驗＋事務式回滾，完整保留角色包與設定）。
 2. **一鍵拖放 `.chibipack` 安裝與自訂 `dialogues.json` 劇本**
    - 純 Node 內建 `zlib` 零依賴 ZIP 打包與安全解壓（內建抗 Zip-Slip 驗證與 50 MB 上限）。
    - 每個角色可獨立在控制中心編輯整點提醒、摸頭反應、捏臉反抗、問候語與節日彩蛋台詞。
-3. **免改核心程式碼的 `plugins/` 外掛系統**
-   - 只要放入 `plugins/<id>/manifest.json`＋`index.js` 即可在控制中心「**外掛擴充**」一鍵開關並自動產生設定表單；內附 **日曆倒數日膠囊** 與 **極簡快捷書籤** 兩個零負擔示範外掛（未啟用時佔用 0 MB 記憶體）。
+3. **雙層沙盒隔離的 `plugins/` 外掛系統**
+   - 採用 `worker_threads`＋`vm` 隔離架構；只要放入 `plugins/<id>/manifest.json`＋`index.js` 即可在控制中心「**外掛擴充**」一鍵開關並自動產生設定表單；內附 **日曆倒數日膠囊** 與 **極簡快捷書籤** 兩個零負擔示範外掛（未啟用時佔用 0 MB 記憶體）。
 4. **Windows + macOS 跨平台適配層（`platform/`）**
    - `platform/win32.js`：Windows SMTC 媒體橋接、原生離線 WinOCR、DPAPI 金鑰加密、單一智慧桌面捷徑（未開時雙擊喚醒桌寵、執行中再雙擊彈出控制中心）。
    - `platform/darwin.js`：macOS Apple Music / Spotify 媒體橋接、原生 Apple Vision Framework OCR、macOS Keychain 加密與全工作空間置頂。
-5. **免 API Key 本機工具 ＋ BYOK 多模型 AI 助理**
-   - 四套真圓角主題（明亮／黑暗／系統推薦／RGB 0–100 自訂色彩）、智慧音樂狀態欄＋LRCLIB 免費同步歌詞、框選螢幕 OCR 翻譯（`Ctrl+Alt+S`）、速記待辦與記憶體剪貼簿歷史（`Ctrl+Alt+T`）、免金鑰本機自然語言指令（`Ctrl+Alt+C`）。
-   - 自由接入 Gemini、OpenAI、DeepSeek、OpenRouter、矽基流動、Kimi、Ollama 或任意 OpenAI 相容端點，金鑰由作業系統原生加密保護，絕不以明文或 Base64 寫入磁碟。
+5. **全域命令面板、免 API Key 本機工具 ＋ BYOK 多模型 AI 助理**
+   - 內建**全域命令面板**（`Ctrl+Alt+K`）、自訂全域快捷鍵、四套真圓角主題（明亮／黑暗／系統推薦／RGB 自訂色彩）、智慧音樂狀態欄＋LRCLIB 免費桌面同步歌詞、久坐提醒、系統狀態監控、框選螢幕 OCR 翻譯、速記待辦與剪貼簿歷史、免金鑰本機自然語言指令。
+   - 自由接入 Gemini、OpenAI、DeepSeek、OpenRouter、矽基流動、Kimi、Ollama 或任意 OpenAI 相容端點，支援 AI 工具呼叫與嚴格 SSRF 網路安全校驗；金鑰由作業系統原生加密保護，絕不以明文或 Base64 寫入磁碟。
 
 ---
 
@@ -86,26 +86,39 @@ npm start
 
 ```text
 .
+├── main.js                       # Electron 主程序入口與服務組裝（視窗生命週期、Tray、快捷鍵）
+├── renderer.js / index.html      # 桌寵渲染協調層、滑鼠互動與桌面懸浮小工具
 ├── shared_presets.js             # 單一來源：AI 供應商清單、預設人設、主題與台詞預設
-├── main.js                       # Electron 主程序、視窗生命週期與全通道來源校驗 IPC
-├── renderer.js / index.html      # 桌寵物理引擎、滑鼠互動與桌面懸浮小工具
+├── ai_service.js / local_assistant.js / characters_loader.js / theme_utils.js
+├── locales/                      # 三語字典（zh-HK.json / zh-CN.json / en.json）
 ├── platform/
 │   ├── index.js                  # 跨平台自動分派入口
 │   ├── win32.js                  # Windows SMTC、WinOCR、DPAPI 與單一智慧捷徑適配
 │   └── darwin.js                 # macOS AppleScript 媒體控制、Vision OCR 與 Keychain 適配
 ├── src/
 │   ├── main/
+│   │   ├── ipc/                  # 依領域拆分的主程序 IPC 處理器（pet / studio / chat_snip / control / palette）
+│   │   ├── window_manager.js     # 視窗管理、多螢幕停靠、省電與穿透控制
+│   │   ├── settings_store.js     # 設定持久化、主題與快捷鍵管理
+│   │   ├── command_palette.js    # 全域命令面板索引與動作執行器
 │   │   ├── chibipack.js          # 零依賴純 JS ZIP .chibipack 打包／安裝與 dialogues.json 讀寫
-│   │   ├── lyrics.js             # 免費 LRCLIB 同步歌詞查詢與解析
-│   │   ├── plugins_loader.js     # plugins/ 動態掃描、設定與沙盒結構化輸出
-│   │   └── updater.js            # GitHub Releases 輕量補丁檢查、SHA-256 校驗與自動還原更新器
+│   │   ├── plugins_loader.js     # 外掛掃描、設定與 worker_threads + vm 沙盒（plugin_worker.js）
+│   │   ├── ai_tools_host.js      # AI 助理安全工具宿主
+│   │   ├── snip_service.js       # 螢幕框選截圖與系統原生 OCR 服務
+│   │   ├── media_bridge.js       # 跨平台媒體播放狀態橋接與免費 LRCLIB 歌詞（lyrics.js）
+│   │   ├── updater.js            # GitHub Releases 輕量補丁檢查、SHA-256 校驗與自動還原更新器
+│   │   └── i18n.js / clipboard_history.js / sedentary_monitor.js / system_vitals.js / diagnostics_recorder.js / utils.js
+│   ├── shared/                   # 前後端共用模組（net_safety.js / palette_search.js / rig_schema.js）
 │   └── renderer/
+│       ├── control_center/       # 控制中心子面板（plugins_panel / shortcuts_panel / diagnostics_panel）
+│       ├── styles/               # 獨立視窗樣式表（嚴格 CSP、零 inline style）
+│       ├── webgl_stage.js        # WebGL2 貼圖管理、多層渲染與空角色優雅退化
 │       ├── shaders.js            # WebGL2 ES 3.00 動態變形著色器
-│       ├── audio_fx.js           # WebAudio 零素材微音效合成器
-│       ├── dialogues.js          # 角色台詞劇本（整點／節日／摸頭／捏臉）控制器
-│       └── plugins_host.js       # CSP 安全聲明式外掛膠囊宿主
+│       ├── physics_engine.js     # 呼吸、眼動、拎起擺盪、坐姿晃腳與捏臉物理引擎
+│       ├── music_bar.js / widget_layout.js / dialogues.js / plugins_host.js
+│       └── audio_fx.js / i18n_client.js / date_picker.js / ai_settings_shared.js
 ├── plugins/                      # 外掛擴充資料夾（內附 countdown 與 quick_links 示範）
-├── control_center.* / rig_studio.* / chat.* / todo.* / snip.* / snip_result.*
+├── control_center.* / rig_studio.* / chat.* / todo.* / snip.* / snip_result.* / palette.*
 ├── scripts/                      # Windows SMTC 與 WinOCR 橋接腳本
 ├── launcher/ChibiLauncher.cs     # 選配：Windows 免黑窗可攜式啟動器原始碼
 ├── assets/                       # 原創「幾何雙圓拱」圖示（零第三方版權素材）
@@ -116,13 +129,17 @@ npm start
 
 ## 快捷鍵一覽 / Keyboard Shortcuts
 
-| 快捷鍵 | 功能說明 |
+> 前 5 項預設快捷鍵皆可於「控制中心 → 系統與捷徑」自訂修改。
+
+| 預設快捷鍵 | 功能說明 |
 | :--- | :--- |
-| `Ctrl + Alt + C` | 開關對話與本機助理視窗 |
-| `Ctrl + Alt + S` | 框選螢幕 OCR 辨識／翻譯／AI 解題 |
-| `Ctrl + Alt + T` | 開關速記待辦與記憶體剪貼簿歷史 |
-| `Ctrl + Alt + L` | 鎖定／解除滑鼠穿透（防誤觸） |
-| `Ctrl + Alt + H` | 暫時隱藏／顯示桌寵 |
+| `Ctrl + Alt + K` | 開關全域命令面板（Command Palette） |
+| `Ctrl + Alt + Shift + C` | 開關對話與本機助理視窗 |
+| `Ctrl + Alt + Shift + S` | 框選螢幕 OCR 辨識／翻譯／AI 解題 |
+| `Ctrl + Alt + Shift + T` | 開關速記待辦與剪貼簿歷史 |
+| `Ctrl + Alt + Shift + L` | 鎖定／解除滑鼠穿透（防誤觸） |
+| `Ctrl + Alt + Shift + H` | 暫時隱藏／顯示桌寵 |
+| `Ctrl + Alt + Shift + Y` | 開關桌面同步歌詞 |
 
 ---
 
